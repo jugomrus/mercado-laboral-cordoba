@@ -106,6 +106,8 @@ async function actualizarPeriodo(periodo, fecha) {
     if (normal && detalle) log("  - Detalle: " + detalle);
     if (!ok && !normal) retraso = true;
   }
+  for (const aviso of fuente.control.pendientes.filter(a => !fuente.fuentes.some(f => a.startsWith(f.etiqueta + ": "))))
+    log("- 🔎 " + aviso);
   if (!fuente.fuentes.some(f => f.ok)) {
     log("Ninguna fuente ha aportado datos para " + periodo + ". No se modifica nada.");
     return { cambios: [], retraso };

@@ -280,5 +280,90 @@ window.FuentesMercado = (() => {
     return { poblacion: P.preparar(anos, nombres) };
   }
 
-  return { sepe, tgssMunicipal, tgssProvincial, tgssMediasPX, tgssSexoMunicipal, tgssEdades, epa, poblacion, csv, columnas, cifra, normal };
+
+  // Avances provinciales del SEPE (se publican el mismo día que el paro, antes que los ficheros
+  // municipales). Misma lectura que las consultas Paro_SEPE, Contratos_SEPE y
+  // Desgloses_SEPE_provinciales del libro de mercado laboral.
+  const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE",
+    "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
+  async function hojaCordoba(buffer) {
+    const hojas = await XlsOficial.leer(buffer, disponibles => [disponibles.find(h => normal(h).replace(/[$']/g, "") === "CORDOBA") ?? "CORDOBA"]);
+    const filas = hojas.values().next().value;
+    if (!filas?.length) throw Error("El avance provincial no tiene la hoja de Córdoba.");
+    return Array.from(filas, f => f ?? []); // las filas vacías llegan como huecos
+  }
+  function mesTitulo(texto, estricto = false) {
+    const partes = normal(texto).split(/[\s:.\-]+/).filter(Boolean);
+    if (estricto && partes.length !== 2) return null;
+    const meses = partes.filter(p => MESES.includes(p)), ano = Number(partes.at(-1));
+    if (meses.length !== 1 || !Number.isInteger(ano) || ano < 2000 || ano > 2100) return null;
+    return ano + "-" + String(MESES.indexOf(meses[0]) + 1).padStart(2, "0");
+  }
+  function totalProvincial(valor) {
+    const n = cifra(valor);
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1000 || n > 200000)
+      throw Error("El SEPE no ha devuelto un total provincial entero reconocible.");
+    return n;
+  }
+  function comprobarMes(fecha, periodo, tipo) {
+    if (!fecha) throw Error("No se identificó el mes del avance provincial de " + tipo + ".");
+    if (fecha !== periodo) throw Error("El avance provincial de " + tipo + " publicado corresponde a " + fecha + ".");
+  }
+  async function sepeAvanceParo(buffer, periodo) {
+    const filas = await hojaCordoba(buffer), avisos = [], detalle = [];
+    const titulo = filas.flat().find(c => normal(c).startsWith("PARO REGISTRADO"));
+    comprobarMes(mesTitulo(titulo), periodo, "paro");
+    const filaTotal = filas.filter(f => normal(f[0]) === "TOTAL SECTORES" && normal(f[1]) === "AMBOS SEXOS");
+    if (filaTotal.length !== 1) throw Error("No se encontró el total provincial de paro.");
+    const total = totalProvincial(filaTotal[0][2]);
+    try {
+      // Hombres, mujeres y ambos sexos ocupan las tres filas que terminan en el primer «TOTAL SECTORES»;
+      // la cabecera de edades es la fila anterior más próxima con «25 A 29» y «30 A 44».
+      const bloque = filas.findIndex(f => normal(f[0]) === "TOTAL SECTORES");
+      const cab = bloque >= 3 ? filas.slice(Math.max(0, bloque - 6), bloque - 2).reverse()
+        .find(f => normal(f[4]).includes("25 A 29") && normal(f[5]).includes("30 A 44")) : null;
+      if (!cab) throw Error("Ha cambiado el cuadro provincial de paro por edad.");
+      const edades = ["T", "U25", "25-29", "30-44", "45+"], sexos = ["H", "M", "T"];
+      const tabla = filas.slice(bloque - 2, bloque + 1).map(f => edades.map((_, j) => cota(f[j + 2], true)));
+      const [minT, maxT] = tabla[2][0];
+      if (minT !== total || maxT !== total) throw Error("El cuadro por edad no coincide con el total provincial.");
+      tabla.forEach((fila, i) => {
+        fila.forEach((valor, j) => detalle.push(["provincia", "paro", sexos[i], edades[j], periodo, publicar(valor)]));
+        detalle.push(["provincia", "paro", sexos[i], "25-44", periodo, publicar(suma([fila[2], fila[3]]))]);
+      });
+    } catch (error) {
+      avisos.push("SEPE · avance provincial de paro por sexo y edad: " + error.message + " Se conserva el histórico.");
+    }
+    return { datos: [general("provincia", periodo, 1, total)], detalle, avisos };
+  }
+  async function sepeAvanceContratos(buffer, periodo) {
+    const filas = await hojaCordoba(buffer), avisos = [], detalle = [];
+    const fechas = [...new Set(filas.flat().map(c => mesTitulo(c, true)).filter(Boolean))];
+    comprobarMes(fechas.length === 1 ? fechas[0] : null, periodo, "contratos");
+    const esTotal = c => normal(c).replace(/\.+$/, "") === "TOTAL CONTRATOS";
+    const totales = filas.flatMap(f => {
+      const k = f.findIndex(esTotal);
+      if (k < 0 || k + 1 >= f.length) return [];
+      try { return [totalProvincial(f[k + 1])]; } catch { return []; }
+    });
+    if (totales.length !== 1) throw Error("No se encontró el total provincial de contratos.");
+    const total = totales[0];
+    try {
+      const fila = filas.find(f => f.some(c => normal(c).startsWith("TOTAL CONTRATOS")));
+      const k = fila.findIndex(c => normal(c).startsWith("TOTAL CONTRATOS"));
+      const h = [2, 3, 4].map(i => cota(fila[k + i], true)), m = [5, 6, 7].map(i => cota(fila[k + i], true));
+      const [min, max] = suma([...h, ...m]);
+      if (min > total || max < total) throw Error("El cuadro por edad no coincide con el total provincial.");
+      ["U25", "25-44", "45+"].forEach((edad, i) => {
+        detalle.push(["provincia", "contratos", "H", edad, periodo, publicar(h[i])]);
+        detalle.push(["provincia", "contratos", "M", edad, periodo, publicar(m[i])]);
+        detalle.push(["provincia", "contratos", "T", edad, periodo, publicar(suma([h[i], m[i]]))]);
+      });
+    } catch (error) {
+      avisos.push("SEPE · avance provincial de contratos por sexo y edad: " + error.message + " Se conserva el histórico.");
+    }
+    return { datos: [general("provincia", periodo, 2, total)], detalle, avisos };
+  }
+
+  return { sepe, sepeAvanceParo, sepeAvanceContratos, tgssMunicipal, tgssProvincial, tgssMediasPX, tgssSexoMunicipal, tgssEdades, epa, poblacion, csv, columnas, cifra, normal };
 })();

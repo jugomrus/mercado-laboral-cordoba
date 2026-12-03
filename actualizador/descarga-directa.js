@@ -134,12 +134,17 @@ window.DescargaMercado = (() => {
       throw Error("Falta una carga instalada con los 77 municipios de Córdoba.");
     const { nombres } = instalada;
     // Fuente del calendario de publicación de cada consulta (sin clave: no tiene calendario mensual).
-    const calendario = { "SEPE · Paro y contratos": "sepe", "Seguridad Social · Afiliación municipal": "municipal",
+    const calendario = { "SEPE · Paro y contratos": "sepe", "SEPE · Avance provincial de paro": "sepe",
+      "SEPE · Avance provincial de contratos": "sepe", "Seguridad Social · Afiliación municipal": "municipal",
       "Seguridad Social · Afiliación media": "afiliacion", "Seguridad Social · Sexo y edad provincial": "municipal",
       "Seguridad Social · Sexo municipal": "municipal" };
     const aunNoPublicado = etiqueta => Boolean(calendario[etiqueta] && window.Calendario?.aunNoPublicado(calendario[etiqueta], periodo));
     const consultas = [
       ["SEPE · Paro y contratos", async () => F.sepe(await libroSepe(periodo, archivos.sepe), periodo, nombres)],
+      ["SEPE · Avance provincial de paro", async () => F.sepeAvanceParo(
+        await pedir(sepe + "/SiteSepe/contenidos/que_es_el_sepe/estadisticas/datos_avance/xls/paro_prov/parosectores_Andalucia.xls", "arrayBuffer"), periodo)],
+      ["SEPE · Avance provincial de contratos", async () => F.sepeAvanceContratos(
+        await pedir(sepe + "/SiteSepe/contenidos/que_es_el_sepe/estadisticas/datos_avance/xls/contratos_prov/contratos_sexedadsec_Andalucia.xls", "arrayBuffer"), periodo)],
       ["Seguridad Social · Afiliación municipal", async () => validarFechaMunicipal(await libroMunicipal(periodo, archivos.tgss), periodo, nombres)],
       ["Seguridad Social · Afiliación media", () => libroMedias(periodo)],
       ["Seguridad Social · Sexo y edad provincial", async () => {
@@ -228,6 +233,11 @@ window.DescargaMercado = (() => {
       window.Desgloses.fusionar(desgloses, detalle);
       for (const [c, p, i, v] of aciertos) {
         const fila = registros[c].get(p) ?? Array(c === "provincia" ? 6 : 4).fill(null);
+        // El avance provincial cede ante el fichero municipal del mismo mes si ambos llegan a la vez.
+        if (fila[i] != null && fila[i] !== v && etiqueta.startsWith("SEPE · Avance")) {
+          pendientes.push(etiqueta + ": el total (" + v + ") difiere del fichero municipal (" + fila[i] + "). Se usa el municipal.");
+          continue;
+        }
         if (fila[i] != null && fila[i] !== v) throw Error(etiqueta + ": valores incompatibles para " + c + " · " + p + ".");
         fila[0] = p;
         fila[i] = v;
