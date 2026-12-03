@@ -48,6 +48,22 @@ function cargarDatos() {
 }
 for (const m of modulos) cargar(m);
 cargarDatos();
+// fetch de Node: cabeceras de navegador (algunos portales rechazan clientes desconocidos)
+// y errores de red con su causa real (DNS, conexión cortada, certificado…).
+const fetchNativo = globalThis.fetch;
+globalThis.fetch = async (url, opciones = {}) => {
+  try {
+    return await fetchNativo(url, { ...opciones, headers: {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/csv,*/*;q=0.8",
+      "Accept-Language": "es-ES,es;q=0.9", ...opciones.headers } });
+  } catch (error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError") throw error;
+    const causa = error.cause;
+    throw Error("Fallo de red en " + new URL(url).host + ": " +
+      [causa?.code, causa?.message ?? error.message].filter(Boolean).join(" · ") + ".");
+  }
+};
 // En el navegador el histórico de Sexo y edad se lee con una etiqueta <script>.
 window.CargaMercado.leerPaquete = async () => {
   if (!window.DATOS_DEMOGRAFIA?.gzip) throw Error("El archivo de desgloses está incompleto.");
@@ -84,8 +100,9 @@ async function actualizarPeriodo(periodo, fecha) {
     (hechas, total) => process.stdout.write("  fuentes consultadas: " + hechas + "/" + total + "\r"));
   console.log();
   let retraso = false;
-  for (const { etiqueta, estado, ok, normal } of fuente.fuentes) {
+  for (const { etiqueta, estado, ok, normal, detalle } of fuente.fuentes) {
     log("- " + (ok ? "✅" : normal ? "⏳" : "⚠️") + " **" + etiqueta + "** · " + estado);
+    if (normal && detalle) log("  - Detalle: " + detalle);
     if (!ok && !normal) retraso = true;
   }
   if (!fuente.fuentes.some(f => f.ok)) {

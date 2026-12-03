@@ -177,12 +177,12 @@ window.DescargaMercado = (() => {
         // Un mes que aún está dentro de su plazo de publicación no es un fallo: se informa sin bloquear.
         if (aunNoPublicado(etiqueta)) {
           const K = window.Calendario, clave = calendario[etiqueta];
-          fuentes.push({ etiqueta, ok: false, normal: true, estado: "Aún no publicado: " + K.nombrePeriodo(periodo) +
+          fuentes.push({ etiqueta, ok: false, normal: true, detalle: error, estado: "Aún no publicado: " + K.nombrePeriodo(periodo) +
             " se publica " + K.reglas[clave].habitual + ". Es normal hasta el " + K.plazo(clave, periodo).split("-").reverse().join("/") +
             ". Se conserva el histórico." });
           continue;
         }
-        fuentes.push({ etiqueta, estado: "Retraso o fallo: " + error + " Se conserva el histórico.", ok: false });
+        fuentes.push({ etiqueta, detalle: error, estado: "Retraso o fallo: " + error + " Se conserva el histórico.", ok: false });
         pendientes.push(etiqueta + ": " + error + " Se conserva el histórico.");
         continue;
       }
