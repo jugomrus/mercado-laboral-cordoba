@@ -53,7 +53,8 @@ cargarDatos();
 const fetchNativo = globalThis.fetch;
 globalThis.fetch = async (url, opciones = {}) => {
   try {
-    return await fetchNativo(url, { ...opciones, headers: {
+    // Sin la prisa de un navegador: hasta 3 minutos por fichero (la tabla de población del INE es grande).
+    return await fetchNativo(url, { ...opciones, signal: AbortSignal.timeout(180000), headers: {
       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/csv,*/*;q=0.8",
       "Accept-Language": "es-ES,es;q=0.9", ...opciones.headers } });

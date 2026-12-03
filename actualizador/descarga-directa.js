@@ -39,7 +39,9 @@ window.DescargaMercado = (() => {
   function enlaces(html, base) {
     const doc = new DOMParser().parseFromString(html, "text/html");
     return [...doc.querySelectorAll("a[href]")].flatMap(a => {
-      const url = new URL(a.getAttribute("href"), base);
+      let url;
+      // Algunos portales incluyen enlaces mal formados: se ignoran en lugar de detener la búsqueda.
+      try { url = new URL(a.getAttribute("href").trim(), base); } catch { return []; }
       return url.origin === new URL(base).origin ? [{ url, titulo: a.title + " " + a.textContent }] : [];
     });
   }

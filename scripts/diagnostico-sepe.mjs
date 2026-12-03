@@ -12,8 +12,10 @@ try {
     "Accept-Language": "es-ES,es;q=0.9" }, signal: AbortSignal.timeout(20000) });
   const html = await respuesta.text();
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const enlaces = [...doc.querySelectorAll("a[href]")].map(a => ({
-    texto: a.textContent.replace(/\s+/g, " ").trim(), href: new URL(a.getAttribute("href"), indice).href }))
+  const enlaces = [...doc.querySelectorAll("a[href]")].flatMap(a => {
+    try { return [{ texto: a.textContent.replace(/\s+/g, " ").trim(), href: new URL(a.getAttribute("href").trim(), indice).href }]; }
+    catch { return [{ texto: "ENLACE NO VÁLIDO: " + a.textContent.replace(/\s+/g, " ").trim(), href: a.getAttribute("href") + " MUNI_" }]; }
+  })
     .filter(e => /municipios|MUNI_/i.test(e.href) && (e.href.includes(ano) || e.href.includes(String(Number(ano) - 1)) || /MUNI_/i.test(e.href)));
   lineas = ["HTTP " + respuesta.status + " · " + enlaces.length + " enlaces relevantes", "",
     ...enlaces.slice(0, 60).map(e => "- " + (e.texto || "(sin texto)") + " → " + e.href)];
