@@ -13,6 +13,10 @@ on:
         description: "Meses a consultar (AAAA-MM, separados por comas). Vacío = automático."
         required: false
         default: ""
+      forzar:
+        description: "Consultar todas las fuentes, aunque ya estén al día (la población del INE tarda unos 5 minutos)"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -71,6 +75,7 @@ jobs:
         if: github.event_name != 'push'
         env:
           PERIODOS: ${{ inputs.periodos }}
+          FORZAR: ${{ inputs.forzar }}
         run: |
           set +e
           node scripts/actualizar.mjs

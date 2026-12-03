@@ -53,8 +53,10 @@ cargarDatos();
 const fetchNativo = globalThis.fetch;
 globalThis.fetch = async (url, opciones = {}) => {
   try {
-    // Sin la prisa de un navegador: hasta 3 minutos por fichero (la tabla de población del INE es grande).
-    return await fetchNativo(url, { ...opciones, signal: AbortSignal.timeout(180000), headers: {
+    // Sin la prisa de un navegador: hasta 3 minutos por fichero y 10 para la tabla de población
+    // del INE (68542: unos 86 MB, que el INE sirve en unos 4,5 minutos).
+    const limite = /\/68542\.csv$/.test(new URL(url).pathname) ? 600000 : 180000;
+    return await fetchNativo(url, { ...opciones, signal: AbortSignal.timeout(limite), headers: {
       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/csv,*/*;q=0.8",
       "Accept-Language": "es-ES,es;q=0.9", ...opciones.headers } });
@@ -93,23 +95,64 @@ function periodosObjetivo() {
   return faltaAfiliacion ? [previo, ultimo] : [ultimo];
 }
 
+// Fuentes que ya están al día para el periodo: no se consultan (FORZAR=1 las consulta todas).
+async function fuentesAlDia(periodo) {
+  const omitir = new Map();
+  if (process.env.FORZAR === "1" || process.env.FORZAR === "true") return omitir;
+  const series = window.MERCADO?.series ?? {}, municipios = Object.keys(window.MERCADO?.nombres ?? {});
+  const fila = (c, p) => series[c]?.find(f => f[0] === p);
+  const provincia = i => fila("provincia", periodo)?.[i] != null;
+  const todos = i => municipios.length > 0 && municipios.every(c => fila(c, periodo)?.[i] != null);
+  const regimen = c => (window.AFILIACION_REGIMENES?.[c] ?? []).some(f => f[0] === periodo);
+  let dem = {};
+  try { dem = await window.CargaMercado.descomprimir(window.DATOS_DEMOGRAFIA); } catch {}
+  const desglose = (c, s) => Object.hasOwn(dem[c]?.afiliacion?.[s]?.T ?? {}, periodo);
+  const mes = window.Calendario.nombrePeriodo(periodo);
+  const yaEsta = "Al día: " + mes + " ya está instalado. No se consulta.";
+  if (todos(1) && todos(2)) omitir.set("SEPE · Paro y contratos", yaEsta);
+  if (provincia(1)) omitir.set("SEPE · Avance provincial de paro", yaEsta);
+  if (provincia(2)) omitir.set("SEPE · Avance provincial de contratos", yaEsta);
+  if (todos(3) && regimen("provincia") && municipios.every(regimen)) omitir.set("Seguridad Social · Afiliación municipal", yaEsta);
+  if (provincia(3)) omitir.set("Seguridad Social · Afiliación media", yaEsta);
+  if (desglose("provincia", "H") && desglose("provincia", "M")) omitir.set("Seguridad Social · Sexo y edad provincial", yaEsta);
+  if (municipios.length && municipios.every(c => desglose(c, "H") || desglose(c, "M")))
+    omitir.set("Seguridad Social · Sexo municipal", yaEsta);
+  // EPA: trimestral. Se consulta solo si falta el último trimestre cerrado.
+  const trimestre = window.Calendario.cerrado("epa");
+  const epa = i => fila("provincia", trimestre)?.[i] != null;
+  const epaAlDia = "Al día: el " + window.Calendario.nombrePeriodo(trimestre) + " ya está instalado. No se consulta.";
+  if (epa(4)) omitir.set("INE · Tasa de paro EPA", epaAlDia);
+  if (epa(5)) omitir.set("INE · Ocupación EPA", epaAlDia);
+  // Población (tabla grande y anual): solo si falta el año del periodo, y como mucho una vez por semana (lunes).
+  const ano = periodo.slice(0, 4), ultimoAno = Object.keys(window.POBLACION_INE ?? {}).sort().at(-1);
+  const lunes = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Madrid", weekday: "short" }).format(new Date()) === "Mon";
+  if (ultimoAno >= ano) omitir.set("INE · Población municipal", "Al día: población a 1 de enero de " + ultimoAno + " ya instalada. No se consulta.");
+  else if (!lunes) omitir.set("INE · Población municipal", "Falta " + ano + ". Tabla anual de unos 86 MB: se consulta los lunes.");
+  // El Padrón del ranking (tabla 2901) pesa unos 50 KB: se consulta siempre.
+  return omitir;
+}
+
 // Reproduce el botón «Actualizar» de actualizador/interfaz.js.
 async function actualizarPeriodo(periodo, fecha) {
   const C = window.ConvertirMercado, V = window.ControlVolcado;
   log("### " + periodo);
+  const omitir = await fuentesAlDia(periodo);
+  if (omitir.size) console.log("  " + omitir.size + " fuentes ya están al día y no se consultan.");
   const fuente = await window.DescargaMercado.descargar(periodo, window.MERCADO, {},
-    (hechas, total) => process.stdout.write("  fuentes consultadas: " + hechas + "/" + total + "\r"));
-  console.log();
+    (hechas, n, etiqueta, ms, fallo) => console.log("  [" + hechas + "/" + n + "] " + (fallo ? "✗ " : "✓ ") + etiqueta +
+      " · " + (ms / 1000).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " s" + (fallo ? " · " + fallo : "")),
+    { omitir });
   let retraso = false;
-  for (const { etiqueta, estado, ok, normal, detalle } of fuente.fuentes) {
-    log("- " + (ok ? "✅" : normal ? "⏳" : "⚠️") + " **" + etiqueta + "** · " + estado);
+  for (const { etiqueta, estado, ok, normal, detalle, omitida } of fuente.fuentes) {
+    log("- " + (ok ? "✅" : omitida ? "☑️" : normal ? "⏳" : "⚠️") + " **" + etiqueta + "** · " + estado);
     if (normal && detalle) log("  - Detalle: " + detalle);
     if (!ok && !normal) retraso = true;
   }
   for (const aviso of fuente.control.pendientes.filter(a => !fuente.fuentes.some(f => a.startsWith(f.etiqueta + ": "))))
     log("- 🔎 " + aviso);
   if (!fuente.fuentes.some(f => f.ok)) {
-    log("Ninguna fuente ha aportado datos para " + periodo + ". No se modifica nada.");
+    log(fuente.fuentes.every(f => f.omitida || f.normal) ? "Nada nuevo que consultar para " + periodo + "."
+      : "Ninguna fuente ha aportado datos para " + periodo + ". No se modifica nada.");
     return { cambios: [], retraso };
   }
   const instalada = window.MERCADO;

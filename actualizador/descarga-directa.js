@@ -127,7 +127,8 @@ window.DescargaMercado = (() => {
   const datoCSV = n => typeof n === "number" ? String(n).replace(".", ",") : n;
   const etiquetaGeneral = ["Paro registrado", "Contratos registrados", "Afiliación media", "EPA · Tasa de paro", "EPA · Ocupación"];
 
-  async function descargar(periodo, instalada, archivos, progreso = () => {}) {
+  // opciones.omitir: Map etiqueta → motivo, para no consultar fuentes que ya están al día (uso desde Node).
+  async function descargar(periodo, instalada, archivos, progreso = () => {}, opciones = {}) {
     if (!mensual.test(periodo)) throw Error("Selecciona el mes que quieres actualizar.");
     if (!(window.CargaMercado.general(instalada) || window.CargaMercado.general(instalada, { antiguo: true })) ||
         Object.keys(instalada.nombres).length !== 77)
@@ -176,12 +177,18 @@ window.DescargaMercado = (() => {
         return procesar(texto, cabecera.includes("\t") ? "\t" : ";");
       }]
     ];
+    const omitir = opciones.omitir ?? new Map();
+    const activas = consultas.filter(([etiqueta]) => !omitir.has(etiqueta));
     let terminadas = 0;
-    const respuestas = await Promise.all(consultas.map(async ([etiqueta, consultar]) => {
+    const respuestas = await Promise.all(activas.map(async ([etiqueta, consultar]) => {
+      const inicio = Date.now();
+      let fallo = null;
       try { return { etiqueta, resultado: await consultar() }; }
-      catch (error) { return { etiqueta, error: error.message }; }
-      finally { progreso(++terminadas, consultas.length); }
+      catch (error) { fallo = error.message; return { etiqueta, error: error.message }; }
+      finally { progreso(++terminadas, activas.length, etiqueta, Date.now() - inicio, fallo); }
     }));
+    const omitidas = consultas.filter(([etiqueta]) => omitir.has(etiqueta))
+      .map(([etiqueta]) => ({ etiqueta, ok: false, normal: true, omitida: true, estado: omitir.get(etiqueta) }));
     const registros = Object.fromEntries(["provincia", ...Object.keys(nombres)].map(c => [c, new Map()]));
     const desgloses = {}, regimenes = {}, pendientes = [], fuentes = [];
     let poblacion = { totales: {}, grupos: {} }, padron;
@@ -250,6 +257,7 @@ window.DescargaMercado = (() => {
       indicador, periodos: series.provincia.filter(f => f[i + 1] != null).map(f => f[0])
     }));
     const totalMunicipal = Object.keys(nombres).reduce((n, c) => n + series[c].length, 0);
+    fuentes.push(...omitidas);
     return { nombres, series, informe, totalMunicipal, desgloses, regimenes, poblacion, padron,
       control: { periodo, pendientes }, fuentes };
   }
