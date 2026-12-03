@@ -80,7 +80,9 @@ window.DescargaMercado = (() => {
       return intentar(paginas.map(u => () => enPagina(u)));
     };
     const rutas = await intentar([...opciones.map(url => () => enPagina(url)), indice]);
-    return intentar(rutas.map(url => () => pedir(url, "arrayBuffer")));
+    // Como en el Excel: los enlaces /descarga/en/ se piden también en su versión /descarga/es/.
+    const variantes = [...new Set(rutas.flatMap(url => [url.replace("/descarga/en/", "/descarga/es/"), url]))];
+    return intentar(variantes.map(url => () => pedir(url, "arrayBuffer")));
   }
   async function libroMunicipal(periodo, archivo) {
     if (archivo) return archivo.arrayBuffer();
