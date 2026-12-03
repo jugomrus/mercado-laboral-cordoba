@@ -1,0 +1,59 @@
+name: Medir descargas del INE
+
+# Prueba manual: mide el tamaño y el tiempo de descarga de cada tabla del INE que usa el visor.
+# No modifica datos ni publica nada.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Completar la cadena de certificados del INE
+        run: |
+          set -euo pipefail
+          echo | openssl s_client -connect www.ine.es:443 -servername www.ine.es 2>/dev/null | openssl x509 > hoja.pem
+          url=$(openssl x509 -in hoja.pem -noout -ext authorityInfoAccess | grep -oE 'CA Issuers - URI:[^ ]+' | sed 's/^CA Issuers - URI://' | head -1)
+          curl -fsSL "$url" -o intermedio.bin
+          openssl x509 -inform DER -in intermedio.bin -out intermedio.pem 2>/dev/null || openssl x509 -in intermedio.bin -out intermedio.pem
+          cat /etc/ssl/certs/ca-certificates.crt intermedio.pem > "$RUNNER_TEMP/cadena.pem"
+
+      - name: Medir
+        run: |
+          {
+            echo "## Descargas del INE desde GitHub"
+            echo
+            echo "| Tabla | Formato | Resultado | Tamaño | Tiempo | Velocidad media |"
+            echo "|---|---|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          medir() {
+            local tabla=$1 formato=$2
+            local url="https://www.ine.es/jaxiT3/files/t/$formato/$tabla.csv"
+            local salida
+            salida=$(curl -sS --compressed --cacert "$RUNNER_TEMP/cadena.pem" --max-time 900 \
+              -A "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0 Safari/537.36" \
+              -o "t$tabla-$formato.csv" -w "%{http_code} %{size_download} %{time_total} %{speed_download}" "$url" 2>&1) || true
+            read -r codigo bytes tiempo velocidad <<< "$salida"
+            local mb kbs filas
+            mb=$(awk -v b="${bytes:-0}" 'BEGIN{printf "%.1f MB", b/1048576}')
+            kbs=$(awk -v v="${velocidad:-0}" 'BEGIN{printf "%.0f KB/s", v/1024}')
+            filas=$( [ -f "t$tabla-$formato.csv" ] && wc -l < "t$tabla-$formato.csv" || echo 0)
+            echo "| $tabla | $formato | HTTP ${codigo:-?} · $filas filas | $mb | ${tiempo:-?} s | $kbs |" >> "$GITHUB_STEP_SUMMARY"
+            echo "$tabla $formato → $salida"
+          }
+          medir 68542 csv_bdsc
+          medir 2901 csv_bdsc
+          medir 72989 csv_bdsc
+          medir 65345 csv_bdsc
+          # Cuántas filas de la tabla de población son de Córdoba (códigos 14xxx)
+          if [ -s t68542-csv_bdsc.csv ]; then
+            echo >> "$GITHUB_STEP_SUMMARY"
+            echo "Filas de municipios de Córdoba en la tabla 68542: $(grep -c ';14[0-9]\{3\} ' t68542-csv_bdsc.csv || true)" >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            head -3 t68542-csv_bdsc.csv >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
