@@ -59,12 +59,27 @@ window.DescargaMercado = (() => {
     const base = pagina.slice(0, pagina.lastIndexOf("/") + 1);
     const mes = meses[Number(periodo.slice(-2)) - 1];
     const opciones = [pagina, base + mes + ".html", base + mes + "-" + periodo.slice(0, 4) + ".html"];
-    const rutas = await intentar(opciones.map(url => async () => {
+    const enPagina = async url => {
       const html = await pedir(url);
       const halladas = [...new Set(enlaces(html, url).filter(({ url }) => patron.test(url.pathname)).map(({ url }) => url.href))];
       if (!halladas.length) throw Error("La página mensual aún no enlaza el fichero de Córdoba.");
       return halladas;
-    }));
+    };
+    // Si cambia la dirección de la página mensual, se busca su enlace en el índice de municipios.
+    const indice = async () => {
+      const url = sepe + "/HomeSepe/que-es-el-sepe/estadisticas/datos-estadisticos/municipios.html";
+      const todos = enlaces(await pedir(url), url);
+      const directos = [...new Set(todos.filter(e => patron.test(e.url.pathname)).map(e => e.url.href))];
+      if (directos.length) return directos;
+      const ano = periodo.slice(0, 4), clave = F.normal(mes);
+      const paginas = [...new Set(todos.filter(e => {
+        const texto = F.normal(decodeURIComponent(e.url.pathname) + " " + e.titulo);
+        return texto.includes(clave) && (texto.includes(ano) || e.url.pathname.includes("/" + ano + "/"));
+      }).map(e => e.url.href))].filter(u => !opciones.includes(u));
+      if (!paginas.length) throw Error("El índice de municipios del SEPE no enlaza " + mes + " de " + ano + ".");
+      return intentar(paginas.map(u => () => enPagina(u)));
+    };
+    const rutas = await intentar([...opciones.map(url => () => enPagina(url)), indice]);
     return intentar(rutas.map(url => () => pedir(url, "arrayBuffer")));
   }
   async function libroMunicipal(periodo, archivo) {
