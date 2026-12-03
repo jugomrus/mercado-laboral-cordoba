@@ -1,0 +1,164 @@
+// Actualización automática de los datos del visor, sin navegador.
+//
+// Ejecuta en Node.js los mismos módulos que usa actualizar.html («Descargar y
+// preparar datos» + «Actualizar») y escribe los archivos de datos/ solo cuando
+// hay cifras nuevas o revisadas. Lo usa el flujo de GitHub Actions, pero también
+// funciona en local:
+//
+//   npm install
+//   npm run actualizar                  # mes cerrado anterior (y el previo si le falta afiliación municipal)
+//   PERIODOS=2026-10,2026-11 npm run actualizar
+//
+// Código de salida: 0 = correcto (con o sin cambios), 2 = alguna fuente con retraso
+// o fallo fuera de plazo (los datos obtenidos se escriben igualmente), 1 = error.
+
+import { readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+import { DOMParser } from "linkedom";
+
+const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const ruta = archivo => resolve(raiz, archivo);
+
+// --- Entorno de navegador mínimo -------------------------------------------
+globalThis.window = globalThis;
+globalThis.DOMParser = DOMParser;
+const cargar = archivo => vm.runInThisContext(readFileSync(ruta(archivo), "utf8"), { filename: archivo });
+
+const modulos = [
+  "js/valores.js", "js/carga.js",
+  "actualizador/regimenes.js", "actualizador/desgloses.js", "actualizador/zip.js", "actualizador/xml.js",
+  "actualizador/excel.js", "actualizador/poblacion.js", "actualizador/estado-excel.js", "actualizador/conversor.js",
+  "actualizador/plausibilidad.js", "actualizador/control.js", "actualizador/xls.js", "actualizador/fuentes-locales.js",
+  "actualizador/padron.js", "js/calendario.js", "actualizador/descarga-directa.js"
+];
+const archivosDatos = {
+  "datos.js": ["MERCADO"],
+  "afiliacion-regimenes.js": ["AFILIACION_REGIMENES"],
+  "padron.js": ["PADRON_INE"],
+  "poblacion.js": ["POBLACION_INE", "POBLACION_GRUPOS", "POBLACION_CARGA"],
+  "datos-demografia.js": ["DATOS_DEMOGRAFIA"]
+};
+function cargarDatos() {
+  for (const [archivo, variables] of Object.entries(archivosDatos)) {
+    for (const v of variables) delete globalThis[v];
+    if (existsSync(ruta("datos/" + archivo))) cargar("datos/" + archivo);
+  }
+}
+for (const m of modulos) cargar(m);
+cargarDatos();
+// En el navegador el histórico de Sexo y edad se lee con una etiqueta <script>.
+window.CargaMercado.leerPaquete = async () => {
+  if (!window.DATOS_DEMOGRAFIA?.gzip) throw Error("El archivo de desgloses está incompleto.");
+  return window.DATOS_DEMOGRAFIA;
+};
+
+// --- Utilidades -------------------------------------------------------------
+const hoyMadrid = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date());
+const mesAnterior = (p, n = 1) => {
+  const [a, m] = p.split("-").map(Number), d = new Date(Date.UTC(a, m - 1 - n, 1));
+  return d.toISOString().slice(0, 7);
+};
+const resumen = [];
+const log = (texto = "") => { console.log(texto); resumen.push(texto); };
+function aleatorio() {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, "0")).join("");
+}
+
+function periodosObjetivo() {
+  if (process.env.PERIODOS?.trim()) return process.env.PERIODOS.split(/[,\s]+/).filter(Boolean);
+  const actual = hoyMadrid().slice(0, 7), ultimo = mesAnterior(actual), previo = mesAnterior(actual, 2);
+  // Si al mes previo aún le falta la afiliación municipal (se publica hacia el día 20), se vuelve a consultar.
+  const series = window.MERCADO?.series ?? {};
+  const faltaAfiliacion = Object.entries(series).some(([c, filas]) =>
+    c !== "provincia" && !filas.some(f => f[0] === previo && f[3] != null));
+  return faltaAfiliacion ? [previo, ultimo] : [ultimo];
+}
+
+// Reproduce el botón «Actualizar» de actualizador/interfaz.js.
+async function actualizarPeriodo(periodo, fecha) {
+  const C = window.ConvertirMercado, V = window.ControlVolcado;
+  log("### " + periodo);
+  const fuente = await window.DescargaMercado.descargar(periodo, window.MERCADO, {},
+    (hechas, total) => process.stdout.write("  fuentes consultadas: " + hechas + "/" + total + "\r"));
+  console.log();
+  let retraso = false;
+  for (const { etiqueta, estado, ok, normal } of fuente.fuentes) {
+    log("- " + (ok ? "✅" : normal ? "⏳" : "⚠️") + " **" + etiqueta + "** · " + estado);
+    if (!ok && !normal) retraso = true;
+  }
+  if (!fuente.fuentes.some(f => f.ok)) {
+    log("Ninguna fuente ha aportado datos para " + periodo + ". No se modifica nada.");
+    return { cambios: [], retraso };
+  }
+  const instalada = window.MERCADO;
+  const valida = window.CargaMercado.general(instalada);
+  const antigua = window.CargaMercado.general(instalada, { antiguo: true });
+  const consolidada = valida || antigua ? C.conservarHistorico(instalada, fuente) : fuente;
+  for (const aviso of window.Plausibilidad.revisar(valida || antigua ? instalada : null, consolidada))
+    log("- 🔎 Revisar: " + aviso);
+
+  const demografia = await window.Desgloses.preparar(fuente.desgloses, null, consolidada.nombres);
+  const anterior = { totales: window.POBLACION_INE ?? {}, grupos: window.POBLACION_GRUPOS ?? {} };
+  const poblacion = { totales: { ...anterior.totales, ...fuente.poblacion.totales },
+    grupos: { ...anterior.grupos, ...fuente.poblacion.grupos } };
+  if (!Object.keys(poblacion.totales).length) throw Error("Falta la población del INE en las fuentes y en la aplicación.");
+  const P = window.PoblacionExcel;
+  const mismoGeneral = (valida || antigua) && C.mismosDatos(instalada, consolidada);
+  const mismaPoblacion = P.codigo(poblacion, "") === P.codigo(anterior, "");
+  const idAnterior = instalada?.carga?.id;
+  const mismaCarga = valida && mismoGeneral && mismaPoblacion && !demografia.cambia &&
+    demografia.idAnterior === idAnterior && (!window.POBLACION_CARGA || window.POBLACION_CARGA === idAnterior);
+  const R = window.RegimenesExcel;
+  const regimenes = R.fusionar(window.AFILIACION_REGIMENES ?? {}, fuente.regimenes ?? {});
+  const padron = window.PadronExcel.elegir(window.PADRON_INE, fuente.padron, consolidada.nombres);
+
+  const salida = {};
+  if (!mismaCarga) {
+    const idCarga = "cordoba-" + fecha + "-" + aleatorio();
+    const esperado = mismoGeneral ? instalada : consolidada;
+    const datos = C.codigo(esperado, fecha, idCarga);
+    const desgloses = await demografia.generar(idCarga);
+    V.verificarEntradasGenerales(esperado, fuente, valida || antigua ? instalada : null);
+    const cifras = V.verificarGeneral(datos, esperado);
+    const grupos = await V.verificarDesgloses(desgloses, demografia.esperado);
+    log("- Volcado verificado: " + cifras.toLocaleString("es-ES") + " cifras generales y " +
+      grupos.toLocaleString("es-ES") + " registros desglosados. " + demografia.mensaje);
+    Object.assign(salida, { "datos.js": datos, "datos-demografia.js": desgloses, "poblacion.js": P.codigo(poblacion, idCarga) });
+  }
+  salida["afiliacion-regimenes.js"] = R.codigo(regimenes);
+  if (padron) salida["padron.js"] = window.PadronExcel.codigo(padron);
+
+  const cambios = [];
+  for (const [nombre, codigo] of Object.entries(salida)) {
+    const destino = ruta("datos/" + nombre);
+    if (existsSync(destino) && readFileSync(destino, "utf8") === codigo) continue;
+    writeFileSync(destino, codigo);
+    cambios.push(nombre);
+  }
+  log(cambios.length ? "- Archivos actualizados: " + cambios.join(", ") : "- Sin cifras nuevas: no se modifica ningún archivo.");
+  cargarDatos();
+  return { cambios, retraso };
+}
+
+const fecha = process.env.FECHA || hoyMadrid();
+let codigoSalida = 0;
+try {
+  const periodos = periodosObjetivo();
+  log("## Actualización del " + fecha.split("-").reverse().join("/") + " · " + periodos.join(", "));
+  const todos = new Set();
+  for (const periodo of periodos) {
+    const { cambios, retraso } = await actualizarPeriodo(periodo, fecha);
+    cambios.forEach(c => todos.add(c));
+    if (retraso) codigoSalida = 2;
+  }
+  log();
+  log(todos.size ? "**Datos actualizados:** " + [...todos].join(", ") : "**No hay datos nuevos.**");
+  if (codigoSalida === 2) log("⚠️ Alguna fuente tiene retraso o ha fallado fuera de su plazo. Se conserva su histórico.");
+} catch (error) {
+  log("❌ No se han generado los archivos. " + (error?.stack ?? error));
+  codigoSalida = 1;
+}
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, resumen.join("\n") + "\n");
+process.exit(codigoSalida);

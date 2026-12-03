@@ -1,0 +1,92 @@
+name: Actualizar datos y publicar
+
+on:
+  # Días laborables a las 08:37 y 11:37 UTC (09:37 y 12:37 en Córdoba en invierno; una hora más en verano).
+  # El paro, los contratos y la afiliación media se publican hacia las 9:00 del 2.º-4.º día hábil;
+  # la afiliación municipal y los desgloses, hacia el día 20.
+  schedule:
+    - cron: "37 8 * * 1-5"
+    - cron: "37 11 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      periodos:
+        description: "Meses a consultar (AAAA-MM, separados por comas). Vacío = automático."
+        required: false
+        default: ""
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: actualizar-y-publicar
+  cancel-in-progress: false
+
+jobs:
+  actualizar-y-publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    env:
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Descargar de las fuentes oficiales
+        id: actualizar
+        if: github.event_name != 'push'
+        env:
+          PERIODOS: ${{ inputs.periodos }}
+        run: |
+          set +e
+          node scripts/actualizar.mjs
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar los datos nuevos en el repositorio
+        if: github.event_name != 'push' && steps.actualizar.outputs.codigo != '1'
+        run: |
+          if git diff --quiet -- datos/; then
+            echo "Sin cambios en datos/."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
+          git add datos/
+          git commit -m "Datos actualizados automáticamente ($(date +%F))"
+          git push
+
+      - name: Preparar la web
+        run: |
+          mkdir -p _site
+          cp -r index.html actualizar.html LEEME.txt assets css js datos actualizador _site/
+          rm -rf _site/datos/copia-anterior
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: despliegue
+        uses: actions/deploy-pages@v4
+
+      # Marca la ejecución como fallida (GitHub avisa por correo) si una fuente
+      # tiene retraso fuera de plazo o la actualización no se pudo completar.
+      - name: Comprobar el resultado
+        if: github.event_name != 'push'
+        run: |
+          case "${{ steps.actualizar.outputs.codigo }}" in
+            0) echo "Actualización correcta." ;;
+            2) echo "::warning::Alguna fuente tiene retraso o ha fallado fuera de su plazo. Revisa el resumen."; exit 1 ;;
+            *) echo "::error::No se pudo completar la actualización. Revisa el resumen."; exit 1 ;;
+          esac

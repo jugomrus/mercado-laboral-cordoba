@@ -1,0 +1,123 @@
+.controles-informes{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.nota-mensual .panel-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.nota-mensual>p{line-height:1.56}
+#estado-copia:empty{display:none}
+.ficha-municipal{max-width:850px}
+.ficha-municipal header{border-bottom:2px solid var(--green);padding-bottom:10px;margin-bottom:10px}
+.ficha-municipal header h2{font-size:clamp(22px,4vw,34px);color:var(--deep)}
+.ficha-municipal header p{color:var(--muted);margin-top:4px}
+.ficha-indicador{border-top:1px solid var(--border);padding:9px 0 4px;margin:8px 0;break-inside:avoid}
+.ficha-indicador h3{margin:0 0 5px;color:var(--deep)}
+.ficha-indicador table{white-space:normal;font-size:13px}
+.ficha-indicador td,.ficha-indicador th{padding:5px 7px}
+.ficha-indicador td{text-align:right;font-variant-numeric:tabular-nums}
+.ficha-indicador thead th:not(:first-child){text-align:right}
+.ficha-indicador p,.ficha-nota{font-size:12px;color:var(--muted);line-height:1.4}
+.mini-serie,.series-combinadas{width:100%;height:auto;display:block;margin:8px 0}
+.mini-serie{max-height:84px}
+.mini-serie text,.series-combinadas text{fill:#42584b;font-size:12px}
+.mini-serie .linea-serie{stroke:#007638}
+.linea-serie,.linea-guia{fill:none}
+.linea-serie{stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.linea-guia{stroke:#d8e5dc}
+.marcas-serie{fill:#007638;stroke:#007638}
+.media-movil{stroke-dasharray:6 5;stroke-width:1.65}
+.activar-media{display:flex;align-items:center;gap:7px;margin-top:12px;font-size:13px}
+.activar-media input{width:auto;accent-color:var(--green)}
+.leyenda-series{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:13px}
+.leyenda-series span::before{content:"";display:inline-block;width:17px;height:3px;background:var(--serie);margin-right:5px;vertical-align:middle}
+.serie-0{--serie:#007638}.serie-1{--serie:#255c9b}.serie-2{--serie:#a8461c}.serie-3{--serie:#754c94}
+.archivo-oficinas{display:block;margin-top:12px}
+.archivo-oficinas input{display:block;width:auto;max-width:100%;margin-top:6px}
+.tabla-zonas details p{white-space:normal;font-weight:400;font-size:12px;max-width:410px;margin:7px 0}
+.tabla-zonas td small{display:block;color:var(--muted)}
+.mapa-panel{display:grid;grid-template-columns:minmax(165px,240px) minmax(0,1fr);gap:14px;align-items:start}
+.mapa-municipios{display:block;width:100%;max-height:68vh;min-height:220px}
+.mapa-municipios path[data-municipio-mapa]{stroke:#fff;stroke-width:.75;cursor:pointer;vector-effect:non-scaling-stroke}
+.mapa-municipios path[data-municipio-mapa]:hover{stroke:#132c20;stroke-width:2;paint-order:fill stroke;filter:drop-shadow(0 0 1px #fff)}
+.mapa-datos p#mapa-dato{font-weight:700;font-size:23px;margin:5px 0 10px}
+.mapa-datos ul{padding-left:0;list-style:none;font-size:13px;display:grid;gap:6px}
+.mapa-datos li span{display:inline-block;width:16px;height:12px;border:1px solid #87988c;margin-right:6px;vertical-align:middle}
+.mapa-fuente{grid-column:1 / -1}
+.mapa-0{--color:#e4f3e9}.mapa-1{--color:#aedac0}.mapa-2{--color:#75b891}.mapa-3{--color:#31845a}.mapa-4{--color:#065535}
+.mapa-divergente .mapa-0{--color:#2465a0}.mapa-divergente .mapa-1{--color:#a0c8e4}.mapa-divergente .mapa-2{--color:#f2efdf}
+.mapa-divergente .mapa-3{--color:#ebae81}.mapa-divergente .mapa-4{--color:#a8461c}
+.mapa-vacio{--color:#e3e6e4}
+.mapa-datos li span{background:var(--color)}
+.mapa-datos .mapa-cota{background:repeating-linear-gradient(135deg,#fbf5e7 0 4px,#8d6407 4px 5px)}
+.mapa-municipios path[data-municipio-mapa]{fill:var(--color)}
+.mapa-municipios path.mapa-cota[data-municipio-mapa]{fill:url(#mapa-rayas)}
+#mapa-rayas path{stroke:#8d6407;stroke-width:1.5}
+@media(max-width:640px){.mapa-panel{grid-template-columns:1fr}.mapa-datos ul{display:flex;flex-wrap:wrap;gap:6px 12px}}
+@media print{
+  @page ficha{size:A4 portrait;margin:13mm}
+  body[data-vista=ficha]{page:ficha;print-color-adjust:exact}
+  body[data-vista=ficha] .heading,body[data-vista=ficha] .breadcrumb,body[data-vista=ficha] .filters,body[data-vista=ficha] .skip{display:none!important}
+  body[data-vista=ficha] .workspace{min-height:0}
+  body[data-vista=ficha] .corporate-header{min-height:0}
+  body[data-vista=ficha] .ficha-municipal{border:0;padding:0;margin:0;break-inside:auto}
+  body[data-vista=ficha] .ficha-indicador{margin:4px 0;padding:5px 0 0}
+  body[data-vista=ficha] .ficha-indicador td,body[data-vista=ficha] .ficha-indicador th{padding-block:3px}
+  body[data-vista=ficha] main{padding:10px 0 0}
+  .ficha-indicador .mini-serie{height:44px;margin:4px 0}
+  .mapa-municipios{height:160mm}
+  .mapa-panel{print-color-adjust:exact}
+  .nota-mensual button,#estado-copia{display:none!important}
+}
+.detalle-comparado{border-top:1px solid var(--border);padding-top:10px}
+.detalle-comparado .controls{max-width:225px}
+.detalle-comparado dl{display:flex;flex-wrap:wrap;gap:8px 20px;margin:10px 0 0;font-size:13px}
+.detalle-comparado dt{color:var(--muted)}
+.detalle-comparado dd{margin:3px 0 0;font-weight:700}
+.detalle-comparado small{display:block;color:var(--muted);font-weight:400}
+
+.grupo-menu{display:grid;gap:3px}
+.grupo-menu+.grupo-menu{border-top:1px solid var(--border);padding-top:9px;margin-top:7px}
+.grupo-menu>p{padding:1px 12px 4px;color:var(--muted);font-size:12px;font-weight:700}
+.grupo-menu button{padding-block:8px}
+.dem-filtros{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+@media(max-width:790px){.dem-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#dem-cobertura{font-size:12px;font-weight:400;color:var(--muted);line-height:1.35}
+.dem-desfase{padding:10px 12px;margin:0 0 12px;border-left:3px solid var(--green);background:var(--mint)}
+.tabla-zonas td small{max-width:225px;white-space:normal;line-height:1.35;margin:3px 0 0 auto}
+.cobertura-zona span{display:block}
+.cobertura-zona span+span{margin-top:3px}
+.tabla-atipicas{white-space:normal;margin-top:10px}
+.tabla-atipicas td{line-height:1.45}
+.sentido{display:inline-block;padding:4px 8px;border-radius:5px;font-size:12px;font-weight:700}
+.sentido-bajo{color:#174d83;background:#e9f3fd}
+.sentido-alto{color:#8a3d11;background:#fdf1e4}
+.metodo-atipicas{margin-top:16px}
+.metodo-atipicas summary{cursor:pointer;color:var(--deep);font-size:14px;font-weight:700}
+.metodo-atipicas ul{font-size:14px;margin-bottom:0}
+.mapa-seleccion{background:#f6f7f6;border-left:3px dashed #111;padding:10px 12px}
+.mapa-seleccion small{display:block;margin-bottom:3px;color:var(--muted);font-size:12px;font-weight:700}
+.mapa-datos li .mapa-borde{background:#fff;border:2px dashed #111}
+.mapa-municipios path.mapa-activo{fill:none;stroke:#111;stroke-width:2.5;stroke-dasharray:5 3;
+  vector-effect:non-scaling-stroke;pointer-events:none;filter:drop-shadow(0 0 1.2px white)}
+.grafico-comparado{position:relative}
+.series-combinadas{touch-action:pan-y}
+.cursor-comparado{stroke:#3c4d44;stroke-width:1;stroke-dasharray:4 3;pointer-events:none}
+.series-combinadas.con-linea-destacada [data-linea-comparada]:not(.linea-destacada){opacity:.32}
+.series-combinadas .linea-destacada .linea-serie{stroke-width:3.2}
+.recuadro-comparado{position:absolute;z-index:1;top:4px;right:5%;width:min(240px,58%);padding:8px 10px;
+  font-size:13px;background:#fff;border:1px solid #aabbb0;border-radius:7px;box-shadow:0 2px 10px #163d2922;pointer-events:none}
+.recuadro-izquierda{right:auto;left:8%}
+.recuadro-comparado dl{display:grid;gap:4px;margin:4px 0 0}
+.recuadro-comparado dl div{display:grid;grid-template-columns:1fr auto;gap:8px;border-left:3px solid var(--serie);padding-left:5px}
+.recuadro-comparado dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.recuadro-comparado small{display:block;color:var(--muted);font-weight:400}
+.solo-lectores{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:790px){
+  .grupo-menu{display:flex;align-items:center;flex-wrap:wrap;gap:2px;width:100%}
+  .grupo-menu+.grupo-menu{padding-top:4px;margin-top:3px}
+  .grupo-menu>p{padding-left:6px;width:100%}
+  .grupo-menu button{padding-block:5px}
+}
+@media print{
+  .recuadro-comparado,.cursor-comparado,#ayuda-comparada{display:none!important}
+  .series-combinadas [data-linea-comparada]{opacity:1!important}
+}
+.ficha-nota.leyenda{margin-bottom:8px}
+.tabla-zonas tfoot th,.tabla-zonas tfoot td{border-top:2px solid var(--line,#d0d7d3);font-weight:600;background:var(--soft,#f4f7f5)}
+.tabla-zonas tfoot small{font-weight:400}

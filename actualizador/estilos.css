@@ -1,0 +1,21 @@
+.updater{max-width:1000px;margin-inline:auto}
+.updater .heading{align-items:center}
+.updater .heading a{text-decoration:none;white-space:nowrap}
+.updater .panel p{line-height:1.55;margin-block:8px}
+.updater form{display:grid;justify-items:start;gap:9px;margin-block:14px}
+.updater input[type="file"]{max-width:34rem}
+.updater input[type="date"]{width:auto}
+.confirmacion{display:flex;align-items:center;gap:7px}
+.confirmacion input{width:auto}
+.alerta{padding:9px 12px 9px 28px;background:#fdf7e8;border-left:3px solid #946a13;color:#604500}
+.updater .error{color:#9d2024}
+@media(max-width:570px){.updater .heading{display:grid;justify-items:start}}
+.updater input[type="month"]{width:auto;margin-left:6px}
+.tabla-control details{white-space:normal;min-width:9rem}
+.tabla-control details ul{max-height:14rem;overflow:auto;padding-left:1.25rem}
+.tabla-control details li{margin-block:4px}
+.control-final{margin-block:12px}
+.updater details summary{cursor:pointer}
+.fuentes-directas{padding-inline-start:1.4rem}
+.fuentes-directas li+li{margin-block-start:.35rem}
+.updater .normal{color:#7a5a00}

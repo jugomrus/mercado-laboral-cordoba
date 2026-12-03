@@ -1,0 +1,12 @@
+{
+  "name": "mercado-laboral-cordoba",
+  "private": true,
+  "description": "Visor del mercado laboral de la provincia de Córdoba y su actualización automática",
+  "scripts": {
+    "actualizar": "node scripts/actualizar.mjs",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "dependencies": {
+    "linkedom": "^0.18.5"
+  }
+}

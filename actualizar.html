@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file:; connect-src https://www.sepe.es https://www.seg-social.es https://w6.seg-social.es https://www.ine.es; object-src 'none'; base-uri 'none'">
+  <title>Actualizar datos · Mercado laboral de Córdoba</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="stylesheet" href="actualizador/estilos.css">
+  <script defer src="js/valores.js"></script>
+  <script defer src="js/carga.js"></script>
+  <script defer src="datos/datos.js"></script>
+  <script defer src="datos/afiliacion-regimenes.js"></script>
+  <script defer src="actualizador/regimenes.js"></script>
+  <script defer src="datos/padron.js"></script>
+  <script defer src="datos/poblacion.js"></script>
+  <script defer src="actualizador/desgloses.js"></script>
+  <script defer src="actualizador/zip.js"></script>
+  <script defer src="actualizador/xml.js"></script>
+  <script defer src="actualizador/excel.js"></script>
+  <script defer src="actualizador/poblacion.js"></script>
+  <script defer src="actualizador/estado-excel.js"></script>
+  <script defer src="actualizador/conversor.js"></script>
+  <script defer src="actualizador/plausibilidad.js"></script>
+  <script defer src="actualizador/control.js"></script>
+  <script defer src="actualizador/xls.js"></script>
+  <script defer src="actualizador/fuentes-locales.js"></script>
+  <script defer src="actualizador/padron.js"></script>
+  <script defer src="js/calendario.js"></script>
+  <script defer src="actualizador/descarga-directa.js"></script>
+  <script defer src="actualizador/interfaz.js"></script>
+</head>
+<body>
+  <header class="corporate-header">
+    <div class="corporate-brand">
+      <span class="corporate-symbol" aria-hidden="true"><img src="assets/logo.png" alt="" width="764" height="180"></span>
+      <div>
+        <strong class="corporate-name">Junta de Andalucía</strong>
+        <p class="corporate-delegation">Delegación de Empleo, Empresa y Trabajo Autónomo y de Inteligencia Artificial, Desarrollo Digital y Administración Pública en Córdoba</p>
+      </div>
+    </div>
+    <p class="corporate-section">Información del mercado laboral</p>
+  </header>
+  <main class="updater">
+    <header class="heading">
+      <h1>Actualizar datos de mercado laboral</h1>
+      <a class="button secondary" href="index.html">Volver al visor</a>
+    </header>
+    <section class="panel" aria-labelledby="descarga">
+      <h2 id="descarga">Descargar de las fuentes oficiales</h2>
+      <form id="directa">
+        <label for="mes-descarga">Mes que quieres actualizar</label>
+        <input id="mes-descarga" type="month" required aria-describedby="aviso-mes">
+        <p id="aviso-mes" class="body-note"></p>
+        <button id="buscar-fuentes" type="submit" class="button">Descargar y preparar datos</button>
+        <details>
+          <summary>Cargar archivos oficiales si falla una descarga</summary>
+          <p>Descarga el XLS o XLSX de Córdoba del <a href="https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/datos-estadisticos/municipios.html" target="_blank" rel="noopener noreferrer">mes seleccionado en el SEPE</a> y añádelo aquí.</p>
+          <label for="sepe-oficial">Fichero oficial del SEPE (opcional)</label>
+          <input id="sepe-oficial" type="file" accept=".xls,.xlsx">
+          <p>Si falla la descarga de afiliación, selecciona el fichero mensual de <a href="https://www.seg-social.es/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST10/EST305/c43ad8ea-fe79-4329-ac8e-e5758f3c4d7a/6609c55f-65e4-4e64-b1ab-8917fce27a84" target="_blank" rel="noopener noreferrer">afiliación municipal por régimen de la Seguridad Social</a>.</p>
+          <label for="tgss-oficial">Fichero mensual de afiliación de la TGSS (opcional)</label>
+          <input id="tgss-oficial" type="file" accept=".xls,.xlsx">
+          <p>Para la población, usa el CSV de la <a href="https://www.ine.es/jaxiT3/Tabla.htm?t=68542" target="_blank" rel="noopener noreferrer">tabla 68542 del INE</a> con los 77 municipios, hombres y mujeres, edades de 16 a 100 años y todos los años disponibles desde 2021.</p>
+          <label for="ine-oficial">CSV de población del INE (opcional)</label>
+          <input id="ine-oficial" type="file" accept=".csv,.tsv">
+          <p>Para el ranking de más de 20.000 habitantes, usa el CSV del <a href="https://www.ine.es/jaxiT3/files/t/csv_bdsc/2901.csv" target="_blank" rel="noopener noreferrer">Padrón municipal de Córdoba (tabla 2901 del INE)</a>.</p>
+          <label for="padron-oficial">CSV del Padrón municipal (opcional)</label>
+          <input id="padron-oficial" type="file" accept=".csv,.tsv">
+        </details>
+      </form>
+      <ul id="resultado-fuentes" class="fuentes-directas" hidden></ul>
+      <p id="estado" class="body-note" role="status"></p>
+    </section>
+    <section class="panel" aria-labelledby="preparar">
+      <details>
+        <summary id="preparar">Importar un Excel de mercado laboral</summary>
+        <p>En Excel, pulsa <strong>Datos → Actualizar todo</strong>, espera a que terminen las consultas y guarda el libro completo como <strong>.xlsx</strong>. En «Control de actualización», comprueba que «Listo para generar la app» indique «Sí».</p>
+        <form id="seleccion">
+          <label for="libro">Libro de mercado laboral</label>
+          <input type="file" id="libro" accept=".xlsx" required>
+          <button type="submit" id="comprobar" class="button">Comprobar archivo</button>
+        </form>
+        <p id="estado-libro" class="body-note" role="status"></p>
+      </details>
+    </section>
+    <section id="revision" class="panel" aria-labelledby="revisar" hidden>
+      <h2 id="revisar">Revisar y descargar</h2>
+      <p id="origen"></p>
+      <p id="estado-excel" class="body-note" role="status"></p>
+      <p id="origen-poblacion" class="body-note"></p>
+      <p id="origen-padron" class="body-note"></p>
+      <p id="origen-demografia" class="body-note"></p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Serie</th><th scope="col">Desde</th><th scope="col">Hasta</th><th scope="col">Registros</th></tr></thead>
+          <tbody id="cobertura"></tbody>
+        </table>
+      </div>
+      <ul id="aviso" class="alerta" hidden></ul>
+      <h3>Datos disponibles en el periodo</h3>
+      <label for="mes-control">Mes que quieres comprobar</label>
+      <input id="mes-control" type="month">
+      <p class="body-note" id="origen-control"></p>
+      <div class="table-scroll">
+        <table class="tabla-control">
+          <thead><tr><th scope="col">Tipo</th><th scope="col">Indicador</th><th scope="col">Ámbito</th>
+            <th scope="col">Periodo</th><th scope="col">Con dato</th><th scope="col">Sin dato</th><th scope="col">Detalle</th></tr></thead>
+          <tbody id="cobertura-control"></tbody>
+        </table>
+      </div>
+      <p class="body-note">En Sexo y edad, la cobertura se mide por combinaciones de municipio, sexo y grupo de edad. «Sin dato» identifica combinaciones conocidas sin cifra en el periodo elegido. Para confirmar si una cifra nueva ya se ha publicado, contrasta la cobertura con la publicación del organismo.</p>
+      <form id="generacion">
+        <label for="fecha">Fecha real de incorporación de los datos</label>
+        <input id="fecha" type="date" required>
+        <label class="confirmacion"><input id="confirmar" type="checkbox" required> <span id="texto-confirmacion">He revisado la cobertura del archivo.</span></label>
+        <button type="submit" id="generar" class="button">Actualizar</button>
+        <p id="estado-actualizar" class="body-note" role="status"></p>
+      </form>
+      <p class="body-note">«Actualizar» descarga cada archivo de datos por separado.</p>
+    </section>
+    <section id="instalacion" class="panel" aria-labelledby="instalar" hidden>
+      <h2 id="instalar">Instalar los datos descargados</h2>
+      <ol>
+        <li>Si el navegador pregunta si permites descargar varios archivos, pulsa <strong>Permitir</strong>. También puedes descargar los archivos uno a uno desde la lista.</li>
+        <li>Copia los archivos de <strong>Descargas</strong> a la carpeta <code>datos/</code> de la aplicación y sustituye los archivos con el mismo nombre. Si algún nombre termina en «(1)» o «(2)», usa la descarga más reciente y quita ese sufijo al copiarla.</li>
+        <li>Vuelve a abrir <code>index.html</code> o recarga su pestaña.</li>
+      </ol>
+      <ul id="archivos-descarga" aria-label="Archivos de datos"></ul>
+      <button type="button" id="repetir-descarga" class="button">Volver a descargar todos los archivos</button>
+      <p id="resultado-control" class="body-note"></p>
+      <details class="control-final">
+        <summary>Cobertura de los datos verificados para el mes elegido</summary>
+        <div class="table-scroll">
+          <table class="tabla-control">
+            <thead><tr><th scope="col">Tipo</th><th scope="col">Indicador</th><th scope="col">Ámbito</th>
+              <th scope="col">Periodo</th><th scope="col">Con dato</th><th scope="col">Sin dato</th><th scope="col">Detalle</th></tr></thead>
+            <tbody id="cobertura-verificada"></tbody>
+          </table>
+        </div>
+      </details>
+      <p id="resultado-demografia" class="body-note" role="status"></p>
+    </section>
+    <noscript>Activa JavaScript en el navegador para preparar el archivo.</noscript>
+  </main>
+</body>
+</html>

@@ -1,0 +1,238 @@
+MERCADO LABORAL · PROVINCIA DE CÓRDOBA
+
+Extrae la carpeta completa y abre index.html con un navegador reciente
+(Chrome, Edge o Firefox). El visor funciona sin conexión, sin servidor
+y sin librerías externas. Mantén juntos los archivos.
+
+Actualizar los datos desde las fuentes oficiales
+1. Abre actualizar.html, elige el mes y pulsa «Descargar y preparar datos».
+   Por defecto se propone el último mes cerrado.
+2. Revisa qué fuentes han respondido y qué periodos aportan. Cuando falte
+   una fuente, se conservan los datos que ya están instalados.
+3. Confirma la cobertura y pulsa «Actualizar». El navegador descarga
+   datos.js, datos-demografia.js, poblacion.js, afiliacion-regimenes.js
+   y padron.js por separado. Si te pide permiso para descargar varios
+   archivos, pulsa «Permitir». También puedes pulsar cada nombre de archivo
+   en la pantalla de instalación.
+4. Copia los archivos desde Descargas a la carpeta datos/ de la aplicación,
+   reemplaza los que tengan el mismo nombre y vuelve a abrir index.html.
+
+La página consulta el SEPE para paro y contratos, la Seguridad Social para
+afiliación y el INE para EPA y población. Incorpora los desgloses compatibles
+con las publicaciones descargadas. Los tramos de contratos de Argos y las
+tablas detalladas de los avances provinciales del SEPE se mantienen en el
+histórico. Sus nuevas observaciones se incorporan desde el libro de mercado
+laboral.
+
+Si el navegador no puede descargar el fichero municipal del SEPE, abre el
+enlace de la misma pantalla, descarga el XLS o XLSX oficial de Córdoba,
+selecciónalo en «Cargar archivos oficiales si falla una descarga»
+y pulsa de nuevo «Descargar y preparar datos». Puedes cargarlo tal como lo
+publica el SEPE. Esa sección también permite cargar el CSV de población
+de la tabla 68542 del INE y el CSV del Padrón (tabla 2901) para el ranking
+de más de 20.000 habitantes. El Padrón se consulta en la descarga directa.
+
+Importar un libro de mercado laboral
+El modo «Importar un Excel de mercado laboral» sigue disponible. Si lo
+utilizas, pulsa primero Datos > Actualizar todo en Excel, comprueba el
+estado de las consultas y guarda el libro. Este modo lee la población de
+la tabla «Poblacion_INE» y los desgloses de «Datos demografía». También
+actualiza la afiliación por régimen y conserva el Padrón instalado.
+Los archivos de datos generales, demografía y población comparten el mismo identificador de carga.
+
+Menú lateral
+Un territorio reúne Resumen, Ficha municipal, Afiliación por régimen y Sexo y edad.
+Comparar territorios reúne los dos rankings municipales, Agrupaciones, Mapa y
+Variaciones atípicas del paro. El ranking de más de 20.000 habitantes
+mantiene el mismo grupo para todos los meses, según la población total
+del Padrón del INE a 1 de enero del año que indica la pestaña (tabla 2901). Series y datos reúne Gráficos y Tabla de datos.
+Fuentes y notas está al final.
+
+Resumen
+Elige «Datos mensuales» para consultar el paro registrado, los contratos
+y la afiliación de la provincia o un municipio. Elige «EPA trimestral»
+para consultar la tasa de paro y la ocupación de la provincia de Córdoba.
+En la EPA, el filtro de fechas usa el mes de cierre de cada trimestre.
+El gráfico, el CSV y la impresión siguen el grupo seleccionado. Cada tarjeta
+muestra el último dato disponible de su indicador dentro del rango, el cambio
+respecto al periodo anterior y al mismo periodo del año anterior, el récord
+general y el estacional, y la distancia al récord general. La fecha de la cifra
+puede variar entre indicadores. El selector Indicador cambia el gráfico.
+«Dato del mes» redacta el último dato provincial de paro, sus variaciones
+y el récord del mismo mes si se ha alcanzado o igualado. Puedes copiarlo.
+
+Ficha municipal
+Selecciona municipio y mes. La ficha muestra paro, contratos y afiliación,
+junto a las variaciones y la referencia provincial.
+En afiliación compara datos a fin de mes: la provincia suma los municipios
+con dato. Si falta un indicador para el mes elegido, se indica su última fecha
+disponible. Cada gráfico cubre doce meses hasta la fecha del indicador.
+«Imprimir / PDF» prepara la ficha en A4.
+
+Agrupaciones y mapa
+Agrupaciones abre por defecto las siete mancomunidades de referencia.
+Cada municipio aparece una vez. Vega del Guadalquivir incluye el ámbito
+comarcal de su Oficina Comarcal Agraria, con los diez municipios, incluido
+Córdoba. También están disponibles las comarcas agrarias. Se indica la cobertura
+del mes elegido como exactos, con límite o sin dato. En afiliación, cada
+variación se calcula con los mismos municipios que tienen cifra exacta en
+ambos meses. Se indica su peso sobre la afiliación del mes elegido. El peso
+es un máximo cuando el total de la zona está acotado. El nombre de cada zona despliega
+sus municipios. Para oficinas SAE con adscripción municipal única, se puede
+cargar un CSV UTF-8 de cabecera «Codigo INE;Oficina», una fila por municipio
+y sin duplicados. La aplicación requiere esa asignación al abrir de nuevo.
+Los municipios que se reparten entre oficinas requieren cifras desglosadas
+por oficina o código postal.
+Con el indicador Paro, la tabla añade la población de 16 a 64 años de cada zona
+(INE) y su peso en la provincia, para valorar el tamaño de cada zona. La última
+fila muestra la provincia.
+
+El mapa usa los límites de los 77 municipios. La cartografía simplificada
+deriva de los límites municipales IGN/CNIG, CC BY 4.0, capa «muni» de ArcGIS
+Online (versión publicada el 14 de mayo de 2025). Los rangos de color se
+calculan con los datos del periodo. Los valores protegidos se traman.
+El contorno negro discontinuo marca el municipio seleccionado.
+
+Variaciones atípicas del paro
+Para cada municipio, se compara la variación interanual del paro con la
+mediana de las variaciones exactas de los 60 meses anteriores. Se necesitan
+24 variaciones exactas. Se señala una diferencia de más de 5 puntos
+porcentuales que también supere tres desviaciones absolutas medianas
+escaladas (factor 1,4826), si el cambio interanual alcanza 3 personas.
+
+Ranking de municipios
+Elige Municipios o Provincia de Córdoba, un indicador y un mes. Los municipios
+se ordenan de inicio por variación interanual en porcentaje. Las columnas de
+variación se ordenan por porcentaje y colocan al final los casos sin porcentaje.
+Puedes cambiar el orden pulsando las cabeceras. En afiliación provincial se usa
+la suma municipal a fin de mes y se indica la cobertura.
+
+El visor no calcula porcentajes de paro registrado sobre población, para no
+confundirlos con la tasa de paro. La tasa de paro solo la publica la EPA, para
+la provincia, y se consulta como indicador separado.
+
+Gráficos, Tabla de datos y exportación
+Los gráficos señalan los límites inferiores con una punta ascendente y
+los intervalos con un marcador vertical. Usa las flechas izquierda y derecha
+con el gráfico enfocado, Inicio o Fin para saltar a los extremos, y Escape
+para cerrar el detalle. También puedes tocar o pulsar un punto del gráfico.
+En Gráficos puedes comparar la provincia y hasta tres municipios con cifras
+publicadas o en base 100. La base
+es el primer mes del intervalo con cifra exacta y positiva en las series
+elegidas. En afiliación con cifras publicadas, la provincia suma los
+municipios a fin de mes. En los modos normalizados se usa la afiliación
+media oficial para la provincia y la afiliación a fin de mes para municipios. La media móvil se calcula con doce meses consecutivos de valores
+exactos. Mueve el cursor, toca el gráfico combinado o usa las flechas con
+el gráfico enfocado para ver todas las series del mes. El selector de mes
+se sincroniza con el gráfico.
+ESTADO DE LOS DATOS (dato no publicado o retraso)
+Cada organismo publica en fechas distintas. El visor, la página de actualización
+y la hoja «Control de actualización» del Excel usan el mismo calendario:
+  - Paro, contratos y afiliación media: plazo hasta el 5.º día hábil del mes
+    siguiente (se publican hacia el 2.º-4.º día hábil).
+  - Afiliación municipal, por sexo y por edad, e informes de Argos: hasta el
+    día 20 del mes siguiente.
+  - EPA: hasta el último día del mes siguiente al trimestre.
+«Aún no publicado» / «Normal»: falta el último mes, está dentro de su plazo y el
+mes anterior está completo. No es un error.
+«Retraso»: falta un dato cuyo plazo ya ha pasado, o falta el mes anterior. Hay
+que actualizar los datos o revisar la descarga.
+El visor muestra el resumen en el pie de página y el detalle en «Fuentes y
+notas». En la página de actualización, una fuente que aún no ha publicado el mes
+elegido aparece como «Aún no publicado» y no bloquea la actualización.
+
+Los selectores de fecha de todas las vistas solo ofrecen los meses o trimestres
+con dato para lo que se consulta (territorio, indicador o régimen). En el Mapa,
+la variación interanual empieza un año después del primer dato. Variaciones atípicas
+empieza cuando ya hay 24 variaciones interanuales previas.
+Tabla de datos muestra las observaciones y los cambios de la serie.
+El CSV incluye todos los resultados filtrados. Imprimir / PDF usa el cuadro
+de impresión del navegador. La URL guarda vista, filtros y orden. Usa Atrás
+y Adelante para recuperar selecciones. Para compartir una URL local, la otra
+persona necesita la misma aplicación y sus datos.
+
+Interpretación de cifras
+En las comparaciones de afiliación municipal del Ranking, Resumen, Ficha
+y Tabla de datos, las estimaciones se identifican con ≈. Se usa el mínimo
+publicado o el punto medio redondeado del intervalo posible. Los cambios
+estimados pueden cambiar de signo. Si el récord es incierto, se muestra
+el mayor valor obtenido con este criterio y se marca con ≈. El mes del
+récord real podría ser otro.
+
+En el resto de comparaciones, un valor protegido se conserva como límite (≥479, <5) o intervalo. En un
+recuento, <5 admite valores de 0 a 4. Si el signo de la variación es seguro,
+se muestran sus límites. Por ejemplo, subir desde 5 a ≥10 se muestra como
+«≥ +5 (≥ +100 %)». Con dos extremos finitos se muestra el intervalo. Si la
+base podría ser cero, se omite el porcentaje. Si el signo es incierto,
+aparece «no calculable», sin color. Un guion indica falta de dato o de
+referencia verificable. La tasa EPA se compara en puntos porcentuales.
+
+Sexo y edad
+El desglose solo se carga al abrir la sección. Se muestran tramos amplios por defecto y se puede activar «Ver tramos
+detallados» cuando estén disponibles. Los modos amplios y detallados exigen
+al menos 12 meses por tramo de edad. «Todos los tramos publicados» permite
+consultar y exportar también las series cortas y los tramos solapados.
+Junto al selector figuran las fechas y el recuento de periodos con dato. Si el último periodo global o el identificador de
+carga del desglose difieren de los generales, se indica en pantalla. Los
+totales de ambos sexos y todas las edades se toman de las series generales
+cuando están disponibles. El CSV incluye el histórico del grupo.
+Los tramos de paro de 25 a 29 y de 30 a 44 se guardan en los datos desde octubre
+de 2026 (avance provincial del SEPE), pero el visor no los muestra porque no tienen
+histórico. Para mostrarlos, quítalos de la lista «ocultos» de js/demografia.js.
+El selector de grupo de edad indica hasta qué mes llega cada tramo. Bajo la cifra
+figura la fuente del tramo elegido y su estado de publicación, y la tabla «Fuente y
+actualización de cada tramo» muestra, para los tramos visibles, la publicación de
+origen (SEPE, Argos, Seguridad Social o INE), su último dato y si está al día, si el
+mes siguiente aún está en plazo («Normal») o si hay retraso.
+
+El desglose de contratos por duración usa el Excel municipal mensual del
+SEPE. Los indefinidos suman iniciales y convertidos. El cálculo conserva
+los intervalos cuando el SEPE protege cifras. Los tramos provinciales
+25–29, 30–39, 40–44 y 30–44 por sexo se calculan con las tablas de Argos.
+
+El actualizador combina las cifras nuevas con el histórico instalado. Las tablas de
+Excel conservan los meses ya descargados al actualizar y guardar el mismo
+libro. Las fuentes con archivo mensual permiten recuperar meses saltados.
+En las publicaciones que solo exponen el último mes, puede quedar un hueco
+si en ese mes no se guardó ninguna actualización.
+
+Fuentes y cobertura
+El visor incluye series municipales y cinco series provinciales.
+Paro y contratos proceden del SEPE.
+Los desgloses de paro de octubre y noviembre de 2025 se completaron
+a partir de las publicaciones de Córdoba del SEPE (MUNI_CORDOBA_1025.pdf
+y MUNI_CORDOBA_1125.pdf). Esos informes también aportan los contratos
+municipales por sexo en los mismos meses. Se conservan los límites en
+las celdas protegidas. Los meses con total de contratos igual a cero se
+han completado con cero en los dos sexos cuando faltaba el desglose
+dentro de la serie. Los 77 totales municipales de afiliación de octubre
+de 2026 proceden de la TGSS (AfiliadosMuni-10-2026.xlsx).
+La afiliación municipal es a fin de mes (TGSS) y la provincial del Resumen
+es una media mensual (IECA hasta 2011 y, desde 2012, PXWeb de la Seguridad
+Social, que publica el mes cerrado el mismo día que el paro registrado; si
+PXWeb no responde se usa el fichero anual «Afiliados Medios»). Los resultados
+trimestrales de tasa de paro y ocupación proceden de la EPA del INE.
+El apartado «Fuentes y notas» muestra coberturas y enlaces.
+
+Pruebas
+Desde esta carpeta, ejecuta con Node.js 20 o superior:
+
+  node --test tests/*.test.cjs
+
+Afiliación por régimen: provincia y municipios, al último día del mes (TGSS).
+El histórico de afiliación a fin de mes arranca en enero de 2003. Los archivos de junio de 2009,
+marzo de 2011 y diciembre de 2017 enlazan a otros meses. Esas fechas quedan sin dato.
+La consulta por régimen señala los cambios estadísticos de 2008 y 2012 al comparar meses.
+La tabla incluye el máximo histórico de cada régimen y el máximo del mismo mes,
+con su fecha y la diferencia con el mes elegido. En los regímenes afectados por
+esos cambios (RETA desde 2008; Agrario y Hogar desde 2012), el máximo se busca
+solo desde el último cambio anterior al mes consultado.
+Fuente Carreteros y La Guijarrosa tienen datos propios desde que aparecen en los ficheros de esta serie.
+El actualizador incorpora la hoja «Afiliación por régimen» del Excel o lee el fichero mensual oficial de la TGSS.
+Al instalar la actualización, copia también afiliacion-regimenes.js en datos/.
+
+Actualización automática en GitHub
+El repositorio incluye scripts/actualizar.mjs, que ejecuta el actualizador
+con Node.js sin navegador, y el flujo .github/workflows/actualizar-y-publicar.yml,
+que lo lanza los días laborables y publica la web en GitHub Pages. Consulta
+README.md para más detalles.

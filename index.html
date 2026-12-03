@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>Mercado laboral · DT Córdoba</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="stylesheet" href="css/informes.css">
+  <script defer src="js/valores.js"></script>
+  <script defer src="js/carga.js"></script>
+  <script defer src="datos/datos.js"></script>
+  <script defer src="js/modelo.js"></script>
+  <script defer src="js/comparaciones.js"></script>
+  <script defer src="js/graficos.js"></script>
+  <script defer src="datos/padron.js"></script>
+  <script defer src="datos/poblacion.js"></script>
+  <script defer src="js/poblacion.js"></script>
+  <script defer src="js/demografia.js"></script>
+  <script defer src="datos/territorios.js"></script>
+  <script defer src="datos/mapa.js"></script>
+  <script defer src="js/series.js"></script>
+  <script defer src="js/informes.js"></script>
+  <script defer src="js/territorios.js"></script>
+  <script defer src="js/analisis.js"></script>
+  <script defer src="datos/afiliacion-regimenes.js"></script>
+  <script defer src="js/regimenes.js"></script>
+  <script defer src="js/calendario.js"></script>
+  <script defer src="js/aplicacion.js"></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="corporate-header">
+    <div class="corporate-brand">
+      <span class="corporate-symbol" aria-hidden="true"><img src="assets/logo.png" alt="" width="764" height="180"></span>
+      <div>
+        <strong class="corporate-name">Junta de Andalucía</strong>
+        <p class="corporate-delegation">Delegación de Empleo, Empresa y Trabajo Autónomo y de Inteligencia Artificial, Desarrollo Digital y Administración Pública en Córdoba</p>
+      </div>
+    </div>
+    <p class="corporate-section">Información del mercado laboral</p>
+  </header>
+  <div class="workspace">
+    <aside>
+      <div class="product">Mercado laboral <span>Provincia de Córdoba</span></div>
+      <nav aria-label="Navegación principal">
+        <div class="grupo-menu" role="group" aria-labelledby="grupo-menu-0">
+          <p id="grupo-menu-0">Un territorio</p>
+          <button data-view="resumen" aria-current="page"><span aria-hidden="true">▦</span>Resumen</button>
+          <button data-view="ficha"><span aria-hidden="true">▤</span>Ficha municipal</button>
+          <button data-view="regimenes"><span aria-hidden="true">▥</span>Afiliación por régimen</button>
+          <button data-view="demografia"><span aria-hidden="true">◫</span>Sexo y edad</button>
+        </div>
+        <div class="grupo-menu" role="group" aria-labelledby="grupo-menu-1">
+          <p id="grupo-menu-1">Comparar territorios</p>
+          <button data-view="consultas"><span aria-hidden="true">≡</span>Ranking de municipios</button>
+          <button data-view="ranking20"><span aria-hidden="true">≡</span>Ranking de más de 20.000 habitantes</button>
+          <button data-view="zonas"><span aria-hidden="true">◈</span>Agrupaciones</button>
+          <button data-view="mapa"><span aria-hidden="true">◇</span>Mapa</button>
+          <button data-view="alertas"><span aria-hidden="true">!</span>Variaciones atípicas del paro</button>
+        </div>
+        <div class="grupo-menu" role="group" aria-labelledby="grupo-menu-2">
+          <p id="grupo-menu-2">Series y datos</p>
+          <button data-view="diagramas"><span aria-hidden="true">↗</span>Gráficos</button>
+          <button data-view="registros"><span aria-hidden="true">⌕</span>Tabla de datos</button>
+        </div>
+        <div class="grupo-menu menu-fuentes">
+          <button data-view="fuentes"><span aria-hidden="true">ⓘ</span>Fuentes y notas</button>
+        </div>
+      </nav>
+    </aside>
+    <main id="contenido" tabindex="-1">
+      <div class="breadcrumb">Empleo <span>/</span> Mercado laboral <span>/</span> <b id="ruta">Resumen</b></div>
+      <header class="heading">
+        <div><h1 id="titulo">Mercado laboral de Córdoba</h1><p id="subtitulo">Consulta la evolución de los principales indicadores de empleo.</p></div>
+        <div class="tools"><button id="csv" class="button secondary">↓ Exportar CSV</button><button id="pdf" class="button secondary">Imprimir / PDF</button></div>
+      </header>
+      <section class="panel filters" id="filtros" aria-label="Filtros">
+        <div class="panel-top"><h2>Filtrar información</h2><button id="limpiar" class="text-button">Limpiar filtros</button></div>
+        <div class="quick filtro-resumen" id="filtro-resumen" role="group" aria-label="Tipo de datos del resumen" hidden>
+          <button type="button" data-resumen="mensual" aria-pressed="true">Datos mensuales</button>
+          <button type="button" data-resumen="epa" aria-pressed="false">EPA trimestral</button>
+        </div>
+        <div class="controls">
+          <label id="campo-territorio">Ámbito o municipio<select id="territorio"></select></label>
+          <label id="campo-indicador">Indicador<select id="indicador"></select></label>
+          <label id="campo-desde">Desde<select id="desde"></select></label>
+          <label id="campo-hasta">Hasta<select id="hasta"></select></label>
+          <label id="campo-ambito-consulta" hidden>Ámbito de consulta
+            <select id="ambito-consulta"><option value="municipios">Municipios</option><option value="provincia">Provincia de Córdoba</option></select>
+          </label>
+          <label id="campo-periodo" hidden>Mes de comparación<select id="periodo"></select></label>
+          <label id="campo-buscar" hidden>Buscar municipio<input id="buscar" type="search" placeholder="Escribe un nombre…" autocomplete="off"></label>
+        </div>
+        <div class="quick" id="atajos">
+          <button data-range="13">Últimos 13 meses</button><button data-range="60">Últimos 5 años</button><button data-range="all">Todo el histórico</button>
+          <span id="filtro-error" role="status"></span>
+        </div>
+      </section>
+      <div id="panel"><p class="panel" role="status">Cargando datos de mercado laboral…</p></div>
+      <noscript>Activa JavaScript para consultar los datos.</noscript>
+      <footer>Datos generales incorporados el <time id="fecha-datos"></time> · SEPE, TGSS, IECA e INE
+        <p id="estado-datos" class="estado-datos" role="status"></p></footer>
+    </main>
+  </div>
+</body>
+</html>
