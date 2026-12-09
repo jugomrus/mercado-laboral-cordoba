@@ -72,7 +72,7 @@ window.Calendario = (() => {
       return "Normal: " + nombrePeriodo(e.falta) + " aún no está publicado. Se publica " + reglas[e.clave].habitual +
         " (plazo: " + nombreFecha(e.plazo) + ").";
     return "Retraso: " + (e.plazo ? nombrePeriodo(e.falta) + " debería estar publicado desde el " + nombreFecha(e.plazo)
-      : "no hay datos") + ". Actualiza los datos o revisa la descarga.";
+      : "no hay datos") + ".";
   }
 
   // Resumen en una frase para el pie del visor.
@@ -81,7 +81,7 @@ window.Calendario = (() => {
     const retrasos = estados.filter(e => e.tipo === "retraso"), pendientes = estados.filter(e => e.tipo === "pendiente");
     if (retrasos.length)
       return "Faltan datos que ya deberían estar publicados (" + retrasos.map(e => reglas[e.clave].corto + ": " +
-        (e.falta ? nombrePeriodo(e.falta) : "sin datos")).join("; ") + "). Actualiza los datos o revisa la descarga.";
+        (e.falta ? nombrePeriodo(e.falta) : "sin datos")).join("; ") + ").";
     if (pendientes.length) {
       const plazos = pendientes.map(e => e.plazo).sort();
       return "Datos al día con lo publicado. " + nombrePeriodo(pendientes[0].falta).replace(/^./, c => c.toUpperCase()) +

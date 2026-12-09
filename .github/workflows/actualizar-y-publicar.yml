@@ -89,7 +89,8 @@ jobs:
       - name: Guardar los datos nuevos en el repositorio
         if: github.event_name != 'push' && steps.actualizar.outputs.codigo != '1'
         run: |
-          if git diff --quiet -- datos/; then
+          # Incluye datos/estado-actualizacion.js, que alimenta el aviso del visor.
+          if [ -z "$(git status --porcelain -- datos/)" ]; then
             echo "Sin cambios en datos/."
             exit 0
           fi

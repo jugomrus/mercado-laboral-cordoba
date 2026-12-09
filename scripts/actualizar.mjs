@@ -153,7 +153,7 @@ async function actualizarPeriodo(periodo, fecha) {
   if (!fuente.fuentes.some(f => f.ok)) {
     log(fuente.fuentes.every(f => f.omitida || f.normal) ? "Nada nuevo que consultar para " + periodo + "."
       : "Ninguna fuente ha aportado datos para " + periodo + ". No se modifica nada.");
-    return { cambios: [], retraso };
+    return { cambios: [], retraso, fuentes: fuente.fuentes };
   }
   const instalada = window.MERCADO;
   const valida = window.CargaMercado.general(instalada);
@@ -202,18 +202,42 @@ async function actualizarPeriodo(periodo, fecha) {
   }
   log(cambios.length ? "- Archivos actualizados: " + cambios.join(", ") : "- Sin cifras nuevas: no se modifica ningún archivo.");
   cargarDatos();
-  return { cambios, retraso };
+  return { cambios, retraso, fuentes: fuente.fuentes };
+}
+
+// --- Estado para el aviso del visor ------------------------------------------
+// datos/estado-actualizacion.js recoge las fuentes que han fallado fuera de su plazo normal, para que el
+// visor distinga ante el público «aún no publicado» de «publicado, pero no se ha podido incorporar».
+// No lleva la hora de la comprobación: el archivo solo cambia (y se guarda) cuando cambia el estado.
+const claveCalendario = {
+  "SEPE · Paro y contratos": "sepeMunicipal", "SEPE · Avance provincial de paro": "sepe",
+  "SEPE · Avance provincial de contratos": "sepe", "Seguridad Social · Afiliación media": "afiliacion",
+  "Seguridad Social · Afiliación municipal": "municipal", "Seguridad Social · Sexo municipal": "municipal",
+  "Seguridad Social · Sexo y edad provincial": "afiliacionEdad", "INE · Tasa de paro EPA": "epa", "INE · Ocupación EPA": "epa"
+};
+function escribirEstado(fallos) {
+  const destino = ruta("datos/estado-actualizacion.js");
+  let previos = [];
+  try { previos = JSON.parse(readFileSync(destino, "utf8").match(/=\s*(\{[\s\S]*\});/)[1]).fallos ?? []; } catch {}
+  const clave = f => f.fuente + "|" + f.periodo + "|" + f.tipo;
+  const lista = fallos.map(f => ({ ...f, desde: previos.find(p => clave(p) === clave(f))?.desde ?? fecha }));
+  writeFileSync(destino, "// Generado por scripts/actualizar.mjs: fuentes que han fallado fuera de su plazo normal.\n" +
+    "window.ESTADO_ACTUALIZACION = " + JSON.stringify({ fallos: lista }, null, 1) + ";\n");
 }
 
 const fecha = process.env.FECHA || hoyMadrid();
 let codigoSalida = 0;
+const fallos = [];
 try {
   const periodos = periodosObjetivo();
   log("## Actualización del " + fecha.split("-").reverse().join("/") + " · " + periodos.join(", "));
   const todos = new Set();
   for (const periodo of periodos) {
-    const { cambios, retraso } = await actualizarPeriodo(periodo, fecha);
+    const { cambios, retraso, fuentes } = await actualizarPeriodo(periodo, fecha);
     cambios.forEach(c => todos.add(c));
+    for (const f of fuentes.filter(f => !f.ok && !f.normal && !f.omitida))
+      fallos.push({ fuente: f.etiqueta, clave: claveCalendario[f.etiqueta] ?? null, periodo,
+        tipo: f.lectura ? "lectura" : "descarga", detalle: f.detalle ?? f.estado });
     if (retraso) codigoSalida = 2;
   }
   log();
@@ -222,6 +246,8 @@ try {
 } catch (error) {
   log("❌ No se han generado los archivos. " + (error?.stack ?? error));
   codigoSalida = 1;
+  fallos.push({ fuente: "Actualización automática", clave: null, periodo: null, tipo: "lectura", detalle: String(error?.message ?? error) });
 }
+try { escribirEstado(fallos); } catch (error) { log("- No se pudo escribir el estado para el visor: " + error.message); }
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, resumen.join("\n") + "\n");
 process.exit(codigoSalida);

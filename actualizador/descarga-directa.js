@@ -1,6 +1,14 @@
 "use strict";
 window.DescargaMercado = (() => {
   const F = window.FuentesMercado;
+  // Los lectores de fuentes (L.sepe, L.epa…) marcan con «lectura» los errores al leer un fichero ya
+  // descargado: el dato está publicado pero no se ha podido incorporar. Los mensajes que indican
+  // que el fichero aún no trae el mes pedido no se marcan, porque equivalen a «aún no publicado».
+  const aunNoDisponible = /no entregó un archivo|corresponde a|aún no|no aporta datos|no se encontró el mes/i;
+  const L = new Proxy(F, { get: (f, nombre) => typeof f[nombre] !== "function" ? f[nombre] : async (...argumentos) => {
+    try { return await f[nombre](...argumentos); }
+    catch (error) { if (!aunNoDisponible.test(error.message)) error.lectura = true; throw error; }
+  } });
   const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
     "septiembre", "octubre", "noviembre", "diciembre"];
   const sepe = "https://www.sepe.es", tgss = "https://www.seg-social.es";
@@ -30,11 +38,14 @@ window.DescargaMercado = (() => {
   }
   async function intentar(opciones) {
     const errores = new Set();
+    let lectura = false;
     for (const opcion of opciones) {
       try { return await opcion(); }
-      catch (error) { errores.add(error.message); }
+      catch (error) { errores.add(error.message); lectura ||= Boolean(error.lectura); }
     }
-    throw Error([...errores].join(" "));
+    const error = Error([...errores].join(" "));
+    error.lectura = lectura;
+    throw error;
   }
   function enlaces(html, base) {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -110,9 +121,9 @@ window.DescargaMercado = (() => {
       if (!enlace) throw Error("No se encontró el fichero anual " + ano + " de afiliación media.");
       return pedir(enlace.url.href, "arrayBuffer");
     };
-    const leer = async obtener => F.tgssProvincial(await obtener(), periodo);
+    const leer = async obtener => L.tgssProvincial(await obtener(), periodo);
     // Primero PXWeb (mismo día que la nota de prensa); si falla, el fichero anual.
-    const pxweb = async () => F.tgssMediasPX(new TextDecoder("windows-1252").decode(
+    const pxweb = async () => L.tgssMediasPX(new TextDecoder("windows-1252").decode(
       await pedir("https://w6.seg-social.es/PXWeb/sq/a3c32b16-4574-47bd-9b86-67cbe6278766", "arrayBuffer")), periodo);
     return intentar([pxweb, ...(ano === "2026" ? [() => pedir(fijo, "arrayBuffer"), portal] : [portal]).map(obtener => () => leer(obtener))]);
   }
@@ -121,7 +132,7 @@ window.DescargaMercado = (() => {
       async () => procesar(await pedir(ine + ruta + "/" + id + ".csv"), separador)));
   }
   function validarFechaMunicipal(buffer, periodo, nombres) {
-    return F.tgssMunicipal(buffer, periodo, nombres, F.normal(meses[Number(periodo.slice(-2)) - 1] +
+    return L.tgssMunicipal(buffer, periodo, nombres, F.normal(meses[Number(periodo.slice(-2)) - 1] +
       " DE " + periodo.slice(0, 4)));
   }
   const datoCSV = n => typeof n === "number" ? String(n).replace(".", ",") : n;
@@ -141,27 +152,27 @@ window.DescargaMercado = (() => {
       "Seguridad Social · Sexo municipal": "municipal" };
     const aunNoPublicado = etiqueta => Boolean(calendario[etiqueta] && window.Calendario?.aunNoPublicado(calendario[etiqueta], periodo));
     const consultas = [
-      ["SEPE · Paro y contratos", async () => F.sepe(await libroSepe(periodo, archivos.sepe), periodo, nombres)],
-      ["SEPE · Avance provincial de paro", async () => F.sepeAvanceParo(
+      ["SEPE · Paro y contratos", async () => L.sepe(await libroSepe(periodo, archivos.sepe), periodo, nombres)],
+      ["SEPE · Avance provincial de paro", async () => L.sepeAvanceParo(
         await pedir(sepe + "/SiteSepe/contenidos/que_es_el_sepe/estadisticas/datos_avance/xls/paro_prov/parosectores_Andalucia.xls", "arrayBuffer"), periodo)],
-      ["SEPE · Avance provincial de contratos", async () => F.sepeAvanceContratos(
+      ["SEPE · Avance provincial de contratos", async () => L.sepeAvanceContratos(
         await pedir(sepe + "/SiteSepe/contenidos/que_es_el_sepe/estadisticas/datos_avance/xls/contratos_prov/contratos_sexedadsec_Andalucia.xls", "arrayBuffer"), periodo)],
       ["Seguridad Social · Afiliación municipal", async () => validarFechaMunicipal(await libroMunicipal(periodo, archivos.tgss), periodo, nombres)],
       ["Seguridad Social · Afiliación media", () => libroMedias(periodo)],
       ["Seguridad Social · Sexo y edad provincial", async () => {
         const url = "https://w6.seg-social.es/PXWeb/sq/7e49490a-8508-451a-b2c4-c204fe7c1451";
-        return F.tgssEdades(new TextDecoder("windows-1252").decode(await pedir(url, "arrayBuffer")), periodo);
+        return L.tgssEdades(new TextDecoder("windows-1252").decode(await pedir(url, "arrayBuffer")), periodo);
       }],
       ["Seguridad Social · Sexo municipal", async () => {
         const marca = periodo.slice(-2) + periodo.slice(2, 4);
         const buffer = await pedir(tgss + "/descargas/STAT/MUNCNAE" + marca + ".xlsx", "arrayBuffer");
-        return F.tgssSexoMunicipal(buffer, periodo, nombres);
+        return L.tgssSexoMunicipal(buffer, periodo, nombres);
       }],
       ...medidas.map(m => [m.etiqueta, () => {
         const ultimo = instalada.series.provincia.findLast(f => f[m.posicion] != null)?.[0];
         const elegido = periodo.slice(0, 4) + "T" + Math.ceil(Number(periodo.slice(-2)) / 3);
         const desde = ultimo && ultimo <= elegido ? ultimo : periodo.slice(0, 4) + "T1";
-        return leerINE(m.id, (texto, separador) => F.epa(texto, m, desde, periodo, separador));
+        return leerINE(m.id, (texto, separador) => L.epa(texto, m, desde, periodo, separador));
       }]),
       ["INE · Padrón municipal para el ranking", async () => {
         const leer = (texto, separador) => window.PadronExcel.leer(texto, separador, nombres);
@@ -170,7 +181,7 @@ window.DescargaMercado = (() => {
         return { padron: leer(texto, texto.split(/\r?\n/, 1)[0].includes("\t") ? "\t" : ";") };
       }],
       ["INE · Población municipal", async () => {
-        const procesar = (texto, separador) => F.poblacion(texto, nombres, periodo.slice(0, 4), separador);
+        const procesar = (texto, separador) => L.poblacion(texto, nombres, periodo.slice(0, 4), separador);
         if (!archivos.poblacion) return leerINE(68542, procesar);
         const texto = await archivos.poblacion.text();
         const cabecera = texto.split(/\r?\n/, 1)[0];
@@ -184,7 +195,7 @@ window.DescargaMercado = (() => {
       const inicio = Date.now();
       let fallo = null;
       try { return { etiqueta, resultado: await consultar() }; }
-      catch (error) { fallo = error.message; return { etiqueta, error: error.message }; }
+      catch (error) { fallo = error.message; return { etiqueta, error: error.message, lectura: Boolean(error.lectura) }; }
       finally { progreso(++terminadas, activas.length, etiqueta, Date.now() - inicio, fallo); }
     }));
     const omitidas = consultas.filter(([etiqueta]) => omitir.has(etiqueta))
@@ -192,7 +203,7 @@ window.DescargaMercado = (() => {
     const registros = Object.fromEntries(["provincia", ...Object.keys(nombres)].map(c => [c, new Map()]));
     const desgloses = {}, regimenes = {}, pendientes = [], fuentes = [];
     let poblacion = { totales: {}, grupos: {} }, padron;
-    for (const { etiqueta, resultado, error } of respuestas) {
+    for (const { etiqueta, resultado, error, lectura } of respuestas) {
       const aciertos = resultado?.datos ?? [];
       let detalle = {};
       try {
@@ -213,7 +224,8 @@ window.DescargaMercado = (() => {
             ". Se conserva el histórico." });
           continue;
         }
-        fuentes.push({ etiqueta, detalle: error, estado: "Retraso o fallo: " + error + " Se conserva el histórico.", ok: false });
+        fuentes.push({ etiqueta, detalle: error, ok: false, lectura, estado: (lectura ? "Fallo de lectura (publicado, pero no se ha podido incorporar): "
+          : "Retraso o fallo de descarga: ") + error + " Se conserva el histórico." });
         pendientes.push(etiqueta + ": " + error + " Se conserva el histórico.");
         continue;
       }

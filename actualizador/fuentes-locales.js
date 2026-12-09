@@ -62,7 +62,7 @@ window.FuentesMercado = (() => {
       throw Error(etiqueta + " debe incluir una fila por cada uno de los 77 municipios.");
   }
   function cota(valor, vacioCero = false) {
-    const rango = window.Valores.analizar(vacioCero && (valor == null || valor === "") ? 0 : recuento(valor));
+    const rango = window.Valores.analizar(vacioCero && String(valor ?? "").trim() === "" ? 0 : recuento(valor));
     if (!rango || !Number.isFinite(rango.max)) throw Error("No se puede sumar una cifra protegida sin máximo.");
     return [rango.min, rango.max];
   }
@@ -84,9 +84,22 @@ window.FuentesMercado = (() => {
       cobertura(municipios.map(f => [codigo(f[0])]), nombres, "El SEPE");
       const provincia = filas.filter(f => !f[0] && normal(f[1]) === "CORDOBA" && f[2] != null && f[2] !== "");
       if (provincia.length !== 1) throw Error("No se encontró el total provincial en la hoja " + nombre + ".");
+      // Una casilla que existe en el fichero pero está vacía (o solo tiene espacios) es un 0: el SEPE
+      // deja en blanco, por ejemplo, la fila de un municipio sin contratos en el mes. Una casilla que
+      // no existe en el fichero indica un volcado incompleto y detiene la lectura de la fuente.
+      const lugar = f => " (hoja " + nombre + ", " + (f === provincia[0] ? "total provincial" :
+        (nombres[codigo(f[0])] ?? "") + " " + codigo(f[0])) + ", columna ";
+      const casilla = (f, i) => {
+        const v = f[i];
+        if (v === undefined) throw Error("Falta una casilla en el fichero" + lugar(f) + "ABCDEFGHI"[i] + ").");
+        return typeof v === "string" && v.trim() === "" ? 0 : v;
+      };
       for (const f of [...municipios, provincia[0]]) {
+        for (let i = 2; i <= 8; i++) f[i] = casilla(f, i);
         const c = f === provincia[0] ? "provincia" : codigo(f[0]);
-        datos.push(general(c, periodo, posicion, c === "provincia" ? numero(f[2]) : recuento(f[2])));
+        try {
+          datos.push(general(c, periodo, posicion, c === "provincia" ? numero(f[2]) : recuento(f[2])));
+        } catch (e) { throw Error(e.message + lugar(f) + "C)."); }
       }
       const subtotales = [];
       const registrar = (c, indicador, s, e, intervalo) => subtotales.push([c, indicador, s, e, periodo, publicar(intervalo)]);

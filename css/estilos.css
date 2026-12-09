@@ -136,3 +136,9 @@ nav button:hover,nav button[aria-current]{background:var(--mint);color:#00552b;b
 .estado-al-dia{color:#1d6b38}
 .dem-fuentes tr.activo th,.dem-fuentes tr.activo td{background:rgba(0,94,66,.07);font-weight:600}
 .dem-fuentes td a{color:inherit}
+/* Aviso de la última actualización automática (datos/estado-actualizacion.js) */
+.aviso-actualizacion{margin:0 0 14px;padding:10px 14px;border:1px solid;border-left-width:5px;border-radius:8px;font-size:14px;line-height:1.45}
+.aviso-actualizacion p{margin:0}
+.aviso-actualizacion p+p{margin-top:6px}
+.aviso-actualizacion.incidencia{background:#fdeeee;border-color:#e5b3b3;border-left-color:#b42318;color:#5c1410}
+.aviso-actualizacion.pendiente{background:#fff7e0;border-color:#ecd59a;border-left-color:#b07800;color:#4d3800}

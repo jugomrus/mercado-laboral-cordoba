@@ -134,12 +134,16 @@ window.XlsOficial = (() => {
       const filas = [];
       const guardar = (f, c, valor) => { (filas[f] ??= [])[c] = valor; };
       for (const [tipo, datos] of registros(libro, hojas.get(nombre))) {
-        if (![0x0203, 0x027e, 0x00bd, 0x00fd, 0x0006].includes(tipo)) continue;
+        if (![0x0203, 0x027e, 0x00bd, 0x00fd, 0x0006, 0x0201, 0x00be].includes(tipo)) continue;
         const d = vista(datos), f = d.getUint16(0, true), c = d.getUint16(2, true);
         if (tipo === 0x0203) guardar(f, c, d.getFloat64(6, true));
         if (tipo === 0x0006 && d.getUint16(12, true) !== 0xffff) guardar(f, c, d.getFloat64(6, true));
         if (tipo === 0x027e) guardar(f, c, rk(d.getInt32(6, true)));
         if (tipo === 0x00fd) guardar(f, c, textos[d.getUint32(6, true)]);
+        // Casillas que existen en el fichero pero están vacías (BLANK y MULBLANK): se guardan como "",
+        // para distinguirlas de las casillas que no existen (que quedan sin definir).
+        if (tipo === 0x0201) guardar(f, c, "");
+        if (tipo === 0x00be) for (let k = 0; k < (datos.length - 6) / 2; k++) guardar(f, c + k, "");
         if (tipo === 0x00bd) {
           for (let k = 4; k + 6 <= datos.length - 2; k += 6)
             guardar(f, c + (k - 4) / 6, rk(d.getInt32(k + 2, true)));

@@ -39,6 +39,37 @@
     nodo.classList.toggle("retraso", estadosFuentes.some(e => e.tipo === "retraso"));
     nodo.textContent = K.resumen(estadosFuentes) + " Detalle en «Fuentes y notas».";
   })();
+  // Aviso al público cuando la última actualización automática ha fallado fuera del plazo normal
+  // (datos/estado-actualizacion.js). Distingue «aún no disponible» de «publicado, pero no incorporado».
+  (() => {
+    const K = window.Calendario, nodo = $("aviso-actualizacion"), esc = window.Valores.escape;
+    const fallos = window.ESTADO_ACTUALIZACION?.fallos;
+    if (!K || !nodo || !Array.isArray(fallos)) return;
+    const alDia = clave => estadosFuentes.some(e => e.clave === clave && e.tipo === "al-dia");
+    const vistos = new Set(), lectura = [], descarga = [];
+    for (const f of fallos) {
+      if (f.clave && alDia(f.clave)) continue; // el dato ya está en el visor
+      const id = (f.clave ?? f.fuente) + "|" + f.periodo + "|" + f.tipo;
+      if (vistos.has(id)) continue;
+      vistos.add(id);
+      (f.tipo === "lectura" ? lectura : descarga).push(f);
+    }
+    const nombre = f => f.clave && K.reglas[f.clave] ? K.reglas[f.clave].nombre : f.fuente;
+    const cuando = f => f.periodo ? " de " + K.nombrePeriodo(f.periodo) : "";
+    const dia = f => f.desde ? " (desde el " + new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "UTC" })
+      .format(new Date(f.desde + "T00:00:00Z")) + ")" : "";
+    const lineas = [
+      ...lectura.map(f => f.periodo
+        ? `<p><strong>Incidencia técnica${esc(dia(f))}.</strong> Los datos de ${esc(nombre(f).replace(/^./, c => c.toLowerCase()))}${esc(cuando(f))} ya están publicados por el organismo, pero no se han podido incorporar al visor por un problema técnico. Mientras se soluciona, se muestran los datos anteriores.</p>`
+        : `<p><strong>Incidencia técnica${esc(dia(f))}.</strong> No se ha podido completar la última actualización automática. Mientras se soluciona, se muestran los datos anteriores.</p>`),
+      ...descarga.map(f => `<p><strong>Datos pendientes.</strong> ${esc(nombre(f))}${esc(cuando(f))}: todavía no está disponible en la web del organismo` +
+        (f.clave && K.reglas[f.clave] ? `, aunque suele publicarse ${esc(K.reglas[f.clave].habitual)}` : "") +
+        `. Se incorporará automáticamente en cuanto esté disponible.</p>`)
+    ];
+    nodo.hidden = !lineas.length;
+    nodo.className = "aviso-actualizacion" + (lectura.length ? " incidencia" : " pendiente");
+    nodo.innerHTML = lineas.join("");
+  })();
   $("fecha-datos").textContent = fechaVisible;
   const el = { panel:$("panel"), territorio:$("territorio"), indicador:$("indicador"),
     desde:$("desde"), hasta:$("hasta"), periodo:$("periodo"), buscar:$("buscar"), ambitoConsulta:$("ambito-consulta") };
