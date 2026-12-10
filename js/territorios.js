@@ -149,59 +149,112 @@ window.TerritoriosVista = (() => {
       <p class="body-note">${metric === 2 ? "Las variaciones de afiliación suman solo los municipios con cifra exacta en los dos meses comparados. Debajo se indica cuántos son y qué parte de la afiliación de la zona representan." : "Las variaciones solo se calculan si el mes de comparación tiene dato de los mismos municipios."}</p>${C.leyenda(rows.replace(/<details>[\s\S]*?<\/details>|<td class="number cobertura-zona">[\s\S]*?<\/td>/g, ""))}</section>` : '<p class="panel empty">Sin datos para esta agrupación.</p>'}` };
   }
 
+  // Indicadores del mapa: [id, nombre, métrica, meses de comparación, cortes fijos ±(a, b) en %].
+  // Los cortes se eligieron a partir de la distribución municipal de los últimos 36 meses (datos/datos.js).
+  const indicadoresMapa = [
+    ["paro", "Paro registrado", 0], ["paroMensual", "Variación mensual del paro (%)", 0, 1, [2, 6]],
+    ["interanual", "Variación interanual del paro (%)", 0, 12, [5, 15]], ["contratos", "Contratos registrados", 1],
+    ["contratosInteranual", "Variación interanual de los contratos (%)", 1, 12, [10, 30]],
+    ["afiliacionInteranual", "Variación interanual de la afiliación (%)", 2, 12, [2, 5]], ["afiliacion", "Afiliación a fin de mes", 2]];
+  const unidadesMapa = [["parado", "parados"], ["contrato", "contratos"], ["afiliado", "afiliados"]];
+  const BASE_PEQUENA = 50;
+  const menos = texto => String(texto).replace(/-(?=\d)/g, "−");
   function mapa(state) {
     const geo = window.MAPA_CORDOBA;
     if (!geo) return { csv: [], html: '<p class="panel empty">No se ha encontrado la geometría municipal.</p>' };
-    const metricas = [["interanual", "Variación interanual del paro (%)"], ["afiliacion", "Afiliación a fin de mes"]];
-    const medida = metricas.some(([id]) => id === state.mapaMedida) ? state.mapaMedida : "interanual";
-    const metric = medida === "afiliacion" ? 2 : 0;
-    // Solo meses en los que el indicador elegido puede calcularse: la variación interanual necesita dato un año antes.
+    const [medida, nombreIndicador, metric, n, fijos] = indicadoresMapa.find(([id]) => id === state.mapaMedida) ?? indicadoresMapa[2];
+    const variacion = !!n, mejoraSubiendo = metric !== 0;
+    // Solo meses en los que el indicador elegido puede calcularse: las variaciones necesitan el mes de comparación.
     const todos = meses(metric);
-    const periodos = medida === "interanual" ? todos.filter(m => todos.includes(M.mesAnterior(m, 12))) : todos;
+    const periodos = variacion ? todos.filter(m => todos.includes(M.mesAnterior(m, n))) : todos;
     const p = periodos.includes(state.mesMapa) ? state.mesMapa : periodos[0];
     if (!p) return {csv: [], html: '<p class="panel empty">No hay meses para este indicador.</p>'};
+    const previo = variacion ? M.mesAnterior(p, n) : null;
+    const comparacion = n === 1 ? "el mes anterior" : "un año antes";
+    const unidad = (valor, municipal) => {
+      const r = V.analizar(valor);
+      return V.formato(valor, metric, { municipal }) + " " + unidadesMapa[metric][r?.tipo === "exacto" && r.min === 1 ? 0 : 1];
+    };
+    // Texto con cifras absolutas: «51 parados (nov 2026) · 42 un año antes · +9 · +21,4 %».
+    const detalle = (dato, base, cambio, municipal = false) => menos([unidad(dato, municipal) + " (" + M.fecha(p) + ")",
+      V.formato(base, metric, { municipal }) + " " + comparacion,
+      cambio.noCalculable ? "no calculable" : V.formatoCambio(cambio.cambio, cambio.cota, metric, { municipal, aproximada: cambio.aproximada }),
+      cambio.noCalculable ? "" : V.formatoCambio(cambio.porcentaje, cambio.cotaPorcentaje, metric, { porcentaje: true, aproximada: cambio.aproximada })]
+      .filter(Boolean).join(" · "));
     const lista = M.municipios.map(([c, nombre]) => {
       const dato = M.valor(c, metric, p);
-      if (medida === "interanual") {
-        const anual = V.variacion(dato, M.valor(c, 0, M.mesAnterior(p, 12)));
-        return { c, nombre, v: esNumero(anual.porcentaje) && !anual.cotaPorcentaje ? anual.porcentaje * 100 : null,
-          texto: V.formatoCambio(anual.porcentaje, anual.cotaPorcentaje, 0, { porcentaje: true }),
-          csv: C.cambioCSV(anual, { porcentaje: true }) };
-      }
-      return { c, nombre, v: esNumero(dato) ? dato : null, texto: V.formato(dato, metric), csv: C.datoCSV(dato) };
+      if (!variacion) return { c, nombre, v: esNumero(dato) ? dato : null, texto: V.formato(dato, metric),
+        detalle: menos(unidad(dato) + " (" + M.fecha(p) + ")"), csv: [C.datoCSV(dato)] };
+      const base = M.valor(c, metric, previo), rango = V.analizar(base);
+      // En afiliación municipal se estiman (≈) las cifras no exactas, como en el resto de la aplicación.
+      const cambio = V.variacion(dato, base, metric === 2);
+      const exacto = esNumero(cambio.porcentaje) && !cambio.cotaPorcentaje && !cambio.aproximada;
+      const pequena = !!rango && rango.max < BASE_PEQUENA;
+      return { c, nombre, v: exacto ? cambio.porcentaje * 100 : null, pequena,
+        texto: cambio.noCalculable ? "no calculable" : menos(V.formatoCambio(cambio.porcentaje, cambio.cotaPorcentaje, 0, { porcentaje: true, aproximada: cambio.aproximada })),
+        detalle: detalle(dato, base, cambio, metric === 2),
+        csv: [C.cambioCSV(cambio, { porcentaje: true }), C.datoCSV(dato), C.datoCSV(base), previo, C.cambioCSV(cambio), pequena ? "Sí" : "No"] };
     });
     const exactos = lista.map(d => d.v).filter(esNumero).sort((a,b) => a-b);
     const min = Math.min(...exactos), max = Math.max(...exactos);
-    const limite = Math.max(Math.abs(min), Math.abs(max));
-    const limites = !exactos.length || min === max ? [] : medida === "interanual" ? [-.6,-.2,.2,.6].map(a => a * limite)
-      : medida === "afiliacion" ? [1,2,3,4].map(i => exactos[Math.floor((exactos.length - 1) * i / 5)])
-      : [1,2,3,4].map(i => min + (max - min) * i / 5);
-    const cortes = [...new Set(limites.map(v => Number(v.toFixed(2))))];
-    const unidad = metric === 2 ? "" : " %";
+    // Variaciones: cortes fijos y simétricos, para que un municipio extremo no comprima la escala. Absolutos: quintiles.
+    const cortes = variacion ? [-fijos[1], -fijos[0], fijos[0], fijos[1]] : !exactos.length || min === max ? []
+      : [...new Set([1,2,3,4].map(i => Number(exactos[Math.floor((exactos.length - 1) * i / 5)].toFixed(2))))];
+    const signo = v => menos((variacion && v > 0 ? "+" : "") + numeros.format(v)) + (variacion ? " %" : "");
     const clase = ({v, texto}) => !esNumero(v) ? texto === "—" ? "mapa-vacio" : "mapa-cota"
       : "mapa-" + cortes.filter(b => v > b).length;
     const actual = lista.find(x => x.c === state.mapaMunicipio);
+    const sentidos = mejoraSubiendo ? ["descenso intenso", "descenso", "estabilidad", "aumento", "aumento intenso"]
+      : ["bajada intensa del paro", "bajada del paro", "estabilidad", "subida del paro", "subida intensa del paro"];
     const leyenda = (idx, b) => {
-      if (idx === 0) return "≤ " + numeros.format(b) + unidad;
-      if (idx === cortes.length) return "> " + numeros.format(cortes[idx-1]) + unidad;
-      return "> " + numeros.format(cortes[idx-1]) + " a " + numeros.format(b) + unidad;
+      const rango = idx === 0 ? "≤ " + signo(b) : idx === cortes.length ? "> " + signo(cortes[idx-1])
+        : "> " + signo(cortes[idx-1]) + " a " + signo(b);
+      return rango + (variacion ? " · " + sentidos[idx] : "");
     };
     const niveles = cortes.length ? [...cortes, null].map((b, idx) => ["mapa-" + idx, leyenda(idx, b)]) :
-      exactos.length ? [["mapa-0", numeros.format(min) + unidad]] : [];
-    return { csv: [["Código INE", "Municipio", "Periodo", metricas.find(([id]) => id === medida)[1]],
-      ...lista.map(({c,nombre,csv}) => [c,nombre,p,csv])], html: `<section class="panel filters"><div class="controls controles-informes">
-      ${filtro("mapaMedida", "Indicador", metricas, medida)}${filtroMes("mesMapa", periodos, p)}
+      exactos.length ? [["mapa-0", signo(min)]] : [];
+    // Referencia provincial calculada con la serie «provincia».
+    const provincia = M.valor("provincia", metric, p);
+    const cambioProvincia = variacion ? V.variacion(provincia, M.valor("provincia", metric, previo)) : null;
+    const media = metric === 2 ? " (afiliación media mensual)" : "";
+    const referencia = provincia == null ? "—" : variacion
+      ? menos(V.formatoCambio(cambioProvincia.porcentaje, cambioProvincia.cotaPorcentaje, 0, { porcentaje: true }))
+      : menos(unidad(provincia));
+    const detalleProvincia = provincia != null && variacion ? detalle(provincia, M.valor("provincia", metric, previo), cambioProvincia) : "";
+    const notaProvincia = metric !== 2 ? "" : variacion
+      ? "La variación provincial usa la afiliación media mensual y la municipal, la del último día del mes: sirve como referencia orientativa."
+      : "La cifra provincial es la afiliación media del mes y la municipal, la del último día del mes: no son comparables y la suma de los municipios no coincide con ella.";
+    const pequenos = lista.filter(d => d.pequena && geo.caminos[d.c]);
+    const sentido = variacion ? `<p class="body-note mapa-sentido">Azul: mejora (${mejoraSubiendo ? "sube " + (metric === 1 ? "la contratación" : "la afiliación") : "baja el paro"}). Teja: empeora (${mejoraSubiendo ? "baja " + (metric === 1 ? "la contratación" : "la afiliación") : "sube el paro"}).</p>` : "";
+    const textosLeyenda = [...niveles, ["mapa-cota", metric === 2 ? "Cifra no exacta o estimada (secreto estadístico)" : "Cifra no exacta (secreto estadístico)"],
+      ["mapa-vacio", "Sin dato"], ...(variacion ? [["mapa-base", `Base pequeña: menos de ${BASE_PEQUENA} ${unidadesMapa[metric][1]} ${comparacion} (porcentaje poco fiable)`]] : []),
+      ["mapa-borde", "Municipio seleccionado"]];
+    const cabecera = ["Código INE", "Municipio", "Periodo", nombreIndicador, ...(variacion ? [M.indicador("14021", metric) + " · periodo",
+      M.indicador("14021", metric) + " · periodo de comparación", "Periodo de comparación", "Diferencia absoluta", `Base pequeña (menos de ${BASE_PEQUENA})`] : [])];
+    const titulo = d => d.nombre + " · " + (variacion ? d.detalle : d.texto) + (d.pequena ? " · Base pequeña: porcentaje poco fiable" : "");
+    return { csv: [cabecera, ...lista.map(({c,nombre,csv}) => [c,nombre,p,...csv])], html: `<section class="panel filters"><div class="controls controles-informes">
+      ${filtro("mapaMedida", "Indicador", indicadoresMapa.map(([id, nombre]) => [id, nombre]), medida)}${filtroMes("mesMapa", periodos, p)}
       ${filtro("mapaMunicipio", "Municipio", [["","Selecciona un municipio"], ...M.municipios], actual?.c ?? "")}</div></section>
-      <section class="panel mapa-panel${medida === "interanual" ? " mapa-divergente" : ""}"><div class="mapa-datos">
+      <section class="panel mapa-panel${variacion ? " mapa-divergente" : ""}${variacion && mejoraSubiendo ? " mapa-invertida" : ""}"><div class="mapa-datos">
       ${actual ? `<div class="mapa-seleccion"><small>Municipio seleccionado</small><h2 id="mapa-nombre">${esc(actual.nombre)}</h2>
-      <p id="mapa-dato">${esc(actual.texto)}</p><button class="button" data-ficha="${esc(actual.c)}" data-ficha-mes="${esc(p)}">Abrir ficha municipal</button></div>` :
+      <p id="mapa-dato">${esc(actual.texto)}</p>${variacion ? `<p id="mapa-detalle">${esc(actual.detalle)}</p>` : ""}
+      ${actual.pequena ? `<p class="mapa-aviso">Base pequeña (menos de ${BASE_PEQUENA} ${unidadesMapa[metric][1]} ${comparacion}): el porcentaje es poco fiable.</p>` : ""}
+      <button class="button" data-ficha="${esc(actual.c)}" data-ficha-mes="${esc(p)}">Abrir ficha municipal</button></div>` :
       '<p class="body-note">Selecciona un municipio en el mapa o en el desplegable para ver su dato.</p>'}
-      <ul aria-label="Leyenda del mapa">${[...niveles,["mapa-cota","Cifra no exacta (secreto estadístico)"],["mapa-vacio","Sin dato"],["mapa-borde","Municipio seleccionado"]].map(([c,t]) =>
+      <div class="mapa-provincia"><small>Referencia provincial · ${esc(M.fecha(p))}</small>
+      <p id="mapa-provincia">Provincia de Córdoba${esc(media)}: <b>${esc(referencia)}</b></p>${detalleProvincia ? `<p class="mapa-provincia-detalle">${esc(detalleProvincia)}</p>` : ""}
+      ${notaProvincia ? `<p class="body-note">${notaProvincia}</p>` : ""}</div>
+      <p class="mapa-titulo-leyenda">${esc(nombreIndicador)} · ${esc(M.fecha(p))}</p>${sentido}
+      <ul aria-label="Leyenda del mapa: ${esc(nombreIndicador)}">${textosLeyenda.map(([c,t]) =>
         `<li><span class="${c}" aria-hidden="true"></span>${esc(t)}</li>`).join("")}</ul>
-      ${medida === "afiliacion" ? '<p class="body-note">Afiliación del último día del mes en cada municipio.</p>' : ""}</div>
-      <svg class="mapa-municipios" viewBox="${geo.viewBox}" role="img" aria-label="Mapa temático de los municipios de Córdoba. Selecciona un municipio en el desplegable o en el mapa.">
-      <defs><pattern id="mapa-rayas" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0,5L5,0"/></pattern></defs>
-      ${lista.map(d => geo.caminos[d.c] ? `<path class="${clase(d)}" data-municipio-mapa="${d.c}" fill-rule="evenodd" d="${geo.caminos[d.c]}"><title>${esc(d.nombre + " · " + d.texto)}</title></path>` : "").join("")}
+      ${metric === 2 && !variacion ? '<p class="body-note">Afiliación del último día del mes en cada municipio.</p>' : ""}
+      ${variacion ? `<p class="body-note">Escala fija: ±${numeros.format(fijos[0])} % y ±${numeros.format(fijos[1])} %, igual para todos los meses, para poder comparar mapas de distintos periodos. Los porcentajes se colorean solo con cifras exactas en los dos meses.</p>` : '<p class="body-note">Cada color agrupa aproximadamente una quinta parte de los municipios con dato exacto.</p>'}
+      ${C.leyenda([actual?.detalle, detalleProvincia, referencia].filter(Boolean).join(" "))}</div>
+      <svg class="mapa-municipios" viewBox="${geo.viewBox}" role="img" aria-label="Mapa temático de los municipios de Córdoba: ${esc(nombreIndicador)}, ${esc(M.fecha(p))}. Selecciona un municipio en el desplegable o en el mapa.">
+      <defs><pattern id="mapa-rayas" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0,5L5,0"/></pattern>
+      <pattern id="mapa-puntos" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.1"/></pattern></defs>
+      ${lista.map(d => geo.caminos[d.c] ? `<path class="${clase(d)}" data-municipio-mapa="${d.c}" fill-rule="evenodd" d="${geo.caminos[d.c]}"><title>${esc(titulo(d))}</title></path>` : "").join("")}
+      ${pequenos.map(d => `<path class="mapa-base-pequena" aria-hidden="true" fill-rule="evenodd" d="${geo.caminos[d.c]}"/>`).join("")}
       ${actual && geo.caminos[actual.c] ? `<path class="mapa-activo" aria-hidden="true" d="${geo.caminos[actual.c]}"/>` : ""}
       </svg><p class="body-note mapa-fuente"><a href="https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=LILIM">Geometría simplificada · IGN/CNIG · CC BY 4.0</a></p></section>` };
   }

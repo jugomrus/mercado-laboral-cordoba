@@ -37,7 +37,8 @@ test("afiliación por régimen: el selector de mes omite los meses sin fichero y
   R.seleccionar("2009-06");
   const html = R.mostrar("provincia");
   assert.doesNotMatch(html, /value="2009-06"/);
-  assert.equal(R.periodo(), "2026-10");
+  // Último mes con fichero de regímenes (avanza con cada actualización automática de los datos).
+  assert.equal(R.periodo(), context.window.AFILIACION_REGIMENES.provincia.at(-1)[0]);
   const nuevo = R.mostrar("14901");
   const primero = context.window.AFILIACION_REGIMENES["14901"][0][0];
   assert.doesNotMatch(nuevo, new RegExp('value="' + context.window.Modelo.mesAnterior(primero, 1) + '"'));

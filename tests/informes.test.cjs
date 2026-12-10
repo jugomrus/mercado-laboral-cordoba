@@ -124,7 +124,44 @@ test("los selectores de mes solo ofrecen periodos con dato para lo consultado", 
   assert.match(interanual.html, /value="2007-01"/);
   assert.doesNotMatch(interanual.html, /sobre población/);
   assert.equal(T.mapa({ mapaMedida: "ratio" }).csv[0][3], "Variación interanual del paro (%)");
+  const mensual = T.mapa({ mapaMedida: "paroMensual" });
+  assert.doesNotMatch(mensual.html, /value="2006-01"/);
+  assert.match(mensual.html, /value="2006-02"/);
   const alertas = T.alertas({ mesAlerta: "2026-10" });
   assert.doesNotMatch(alertas.html, /value="2008-12"/);
   assert.match(alertas.html, /value="2009-01"/);
+});
+
+test("el mapa ofrece cifras absolutas, referencia provincial y escala fija en las variaciones", () => {
+  const ids = ["paro", "paroMensual", "interanual", "contratos", "contratosInteranual", "afiliacionInteranual", "afiliacion"];
+  for (const id of ids) {
+    const { csv, html } = T.mapa({ mapaMedida: id, mapaMunicipio: "14021" });
+    const variacion = /Variación/.test(csv[0][3]);
+    assert.equal(csv.length, M.municipios.length + 1, id);
+    assert.equal(csv[0].length, variacion ? 9 : 4, id);
+    assert.equal(html.includes("mapa-divergente"), variacion, id);
+    assert.equal(html.includes("mapa-invertida"), variacion && !id.startsWith("paro") && id !== "interanual", id);
+    assert.match(html, /id="mapa-provincia">Provincia de Córdoba/, id);
+    assert.doesNotMatch(html, /sobre población|16 a 64/, id);
+    assert.match(html, new RegExp('<option value="' + id + '" selected>'), id);
+  }
+  const { csv, html } = T.mapa({ mapaMedida: "interanual", mesMapa: "2026-10", mapaMunicipio: "14021" });
+  const [actual, anterior] = ["2026-10", "2025-10"].map(p => M.valor("14021", 0, p));
+  const fila = csv.find(([c]) => c === "14021");
+  assert.deepEqual(Array.from(fila.slice(4, 8)), [String(actual), String(anterior), "2025-10", String(actual - anterior)]);
+  assert.match(html, new RegExp('id="mapa-detalle">[^<]*parados \\(oct 2026\\) · [^<]* un año antes · [+−]'));
+  // Escala fija: los cortes no dependen del mes ni de los valores extremos.
+  for (const mes of ["2026-10", "2010-10"]) assert.match(T.mapa({ mapaMedida: "interanual", mesMapa: mes }).html,
+    />≤ −15 % · bajada intensa del paro<[\s\S]*&gt; −5 % a \+5 % · estabilidad</);
+  assert.match(T.mapa({ mapaMedida: "paroMensual" }).html, />≤ −6 %/);
+  // Municipios con base pequeña: marcados en el CSV, el mapa y el tooltip.
+  const pequenos = csv.slice(1).filter(f => f[8] === "Sí").map(([c]) => c);
+  assert.ok(pequenos.length > 0);
+  for (const c of pequenos) assert.ok(V.analizar(M.valor(c, 0, "2025-10")).max < 50, c);
+  assert.equal((html.match(/class="mapa-base-pequena"/g) || []).length, pequenos.length);
+  assert.match(html, /Base pequeña: porcentaje poco fiable<\/title>/);
+  // La afiliación provincial es media mensual y se advierte de que no es comparable con la municipal.
+  const afiliacion = T.mapa({ mapaMedida: "afiliacion" }).html;
+  assert.match(afiliacion, /Provincia de Córdoba \(afiliación media mensual\)/);
+  assert.match(afiliacion, /no son comparables/);
 });

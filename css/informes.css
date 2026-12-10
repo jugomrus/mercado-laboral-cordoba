@@ -42,6 +42,19 @@
 .mapa-0{--color:#e4f3e9}.mapa-1{--color:#aedac0}.mapa-2{--color:#75b891}.mapa-3{--color:#31845a}.mapa-4{--color:#065535}
 .mapa-divergente .mapa-0{--color:#2465a0}.mapa-divergente .mapa-1{--color:#a0c8e4}.mapa-divergente .mapa-2{--color:#f2efdf}
 .mapa-divergente .mapa-3{--color:#ebae81}.mapa-divergente .mapa-4{--color:#a8461c}
+/* Afiliación y contratos: subir es mejorar, así que el azul pasa a los valores altos. */
+.mapa-divergente.mapa-invertida .mapa-0{--color:#a8461c}.mapa-divergente.mapa-invertida .mapa-1{--color:#ebae81}
+.mapa-divergente.mapa-invertida .mapa-3{--color:#a0c8e4}.mapa-divergente.mapa-invertida .mapa-4{--color:#2465a0}
+.mapa-municipios path.mapa-base-pequena{fill:url(#mapa-puntos);stroke:none;pointer-events:none}
+#mapa-puntos circle{fill:#111;stroke:#fff;stroke-width:.6}
+.mapa-datos li .mapa-base{background:radial-gradient(circle,#111 0 1.3px,transparent 1.6px) 0 0/6px 6px,#fff}
+.mapa-datos p#mapa-detalle,.mapa-provincia-detalle{font-size:13px;margin:0 0 10px}
+.mapa-aviso{font-size:13px;margin:0 0 10px;color:#7a3a12;font-weight:700}
+.mapa-provincia{border-left:3px solid #87988c;padding:6px 12px;margin:12px 0}
+.mapa-provincia small{display:block;color:var(--muted);font-size:12px;font-weight:700}
+.mapa-provincia p{margin:4px 0}
+.mapa-titulo-leyenda{font-weight:700;font-size:13px;margin:12px 0 4px}
+.mapa-sentido{margin:0 0 4px}
 .mapa-vacio{--color:#e3e6e4}
 .mapa-datos li span{background:var(--color)}
 .mapa-datos .mapa-cota{background:repeating-linear-gradient(135deg,#fbf5e7 0 4px,#8d6407 4px 5px)}
