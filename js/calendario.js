@@ -7,7 +7,8 @@ window.Calendario = (() => {
     sepe: { nombre: "Paro y contratos provinciales (SEPE)", corto: "paro y contratos provinciales", habitual: "2.º-4.º día hábil del mes siguiente", habiles: 5 },
     sepeMunicipal: { nombre: "Paro y contratos municipales (SEPE)", corto: "paro y contratos municipales", habitual: "2.º-4.º día hábil del mes siguiente", habiles: 5 },
     afiliacion: { nombre: "Afiliación media (Seguridad Social)", corto: "afiliación media", habitual: "2.º-4.º día hábil del mes siguiente", habiles: 5 },
-    municipal: { nombre: "Afiliación municipal y por sexo (Seguridad Social)", corto: "afiliación municipal", habitual: "hacia mediados del mes siguiente", dia: 20 },
+    municipal: { nombre: "Afiliación municipal y por sexo (Seguridad Social)", corto: "afiliación municipal (total y por sexo)", habitual: "hacia mediados del mes siguiente", dia: 20 },
+    regimenMunicipal: { nombre: "Afiliación municipal por régimen (Seguridad Social)", corto: "afiliación municipal por régimen", habitual: "hacia mediados del mes siguiente", dia: 20 },
     argos: { nombre: "Informes de contratación de Argos (SAE)", corto: "Argos", habitual: "a lo largo del mes siguiente", dia: 20 },
     afiliacionEdad: { nombre: "Afiliación provincial por sexo y edad (Seguridad Social)", corto: "afiliación por edad", habitual: "hacia mediados del mes siguiente", dia: 20 },
     epa: { nombre: "EPA (INE)", corto: "EPA", habitual: "final del mes siguiente al trimestre", trimestral: true }

@@ -32,6 +32,8 @@ test("estado: normal mientras no vence el plazo y retraso después", () => {
   assert.equal(e2.tipo, "retraso");
   assert.equal(e2.falta, "2026-10");
   assert.equal(K.estado("municipal", "2026-10", dia(2026, 12, 15)).tipo, "pendiente");
+  assert.equal(K.estado("regimenMunicipal", "2026-10", dia(2026, 12, 11)).tipo, "pendiente");
+  assert.equal(K.estado("regimenMunicipal", "2026-10", dia(2026, 12, 21)).tipo, "retraso");
   assert.equal(K.estado("epa", "2026T3", dia(2027, 1, 20)).tipo, "pendiente");
   assert.equal(K.estado("epa", "2026T2", dia(2026, 12, 1)).tipo, "retraso");
   assert.equal(K.aunNoPublicado("sepe", "2026-11", dia(2026, 12, 2)), true);

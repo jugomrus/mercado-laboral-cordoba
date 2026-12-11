@@ -23,12 +23,15 @@
     const ultimo = (c, i) => M.datos(c, i).at(-1)?.[0] ?? null;
     const minimo = lista => lista.includes(null) ? null : lista.sort()[0];
     const municipal = M.municipios.map(([c]) => ultimo(c, 2)).filter(Boolean).sort().at(-1) ?? null;
+    const regimenMunicipal = Object.entries(window.AFILIACION_REGIMENES ?? {}).filter(([c]) => c !== "provincia")
+      .map(([, serie]) => serie.at(-1)?.[0]).filter(Boolean).sort().at(-1) ?? null;
     const ultimoMunicipal = i => M.municipios.map(([c]) => ultimo(c, i)).filter(Boolean).sort().at(-1) ?? null;
     return [
       K.estado("sepe", minimo([ultimo("provincia", 0), ultimo("provincia", 1)])),
       K.estado("sepeMunicipal", minimo([ultimoMunicipal(0), ultimoMunicipal(1)])),
       K.estado("afiliacion", ultimo("provincia", 2)),
       K.estado("municipal", municipal),
+      ...(regimenMunicipal ? [K.estado("regimenMunicipal", regimenMunicipal)] : []),
       K.estado("epa", ultimo("provincia", 3))
     ];
   }
@@ -56,15 +59,34 @@
     }
     const nombre = f => f.clave && K.reglas[f.clave] ? K.reglas[f.clave].nombre : f.fuente;
     const cuando = f => f.periodo ? " de " + K.nombrePeriodo(f.periodo) : "";
-    const dia = f => f.desde ? " (desde el " + new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "UTC" })
-      .format(new Date(f.desde + "T00:00:00Z")) + ")" : "";
+    const fechaLarga = iso => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "UTC" })
+      .format(new Date(iso + "T00:00:00Z"));
+    const dia = f => f.desde ? " (desde el " + fechaLarga(f.desde) + ")" : "";
+    // Datos que el organismo aún no ha publicado, dentro de su plazo normal (se agrupan por mes y plazo).
+    const conFallo = new Set([...lectura, ...descarga].map(f => f.clave).filter(Boolean));
+    const grupos = new Map();
+    for (const e of estadosFuentes.filter(e => e.tipo === "pendiente" && !conFallo.has(e.clave))) {
+      const id = e.falta + "|" + e.plazo;
+      grupos.set(id, [...(grupos.get(id) ?? []), e]);
+    }
+    const lista = xs => xs.join(", ").replace(/, ([^,]*)$/, " y $1");
+    const pendientes = [...grupos.values()].map(es => {
+      const habituales = [...new Set(es.map(e => K.reglas[e.clave].habitual))];
+      const anteriores = [...new Set(es.map(e => e.ultimo))];
+      return `<p><strong>Pendiente de publicar.</strong> ${esc(K.nombrePeriodo(es[0].falta).replace(/^./, c => c.toUpperCase()))}` +
+        ` aún no está publicado en ${esc(lista(es.map(e => K.reglas[e.clave].corto)))}.` +
+        ` Es normal: se publica ${esc(habituales.join(" o "))} (plazo: ${esc(fechaLarga(es[0].plazo))}).` +
+        (anteriores.length === 1 ? ` Mientras tanto, se muestran los datos de ${esc(K.nombrePeriodo(anteriores[0]))}.` : "") +
+        ` Se incorporará automáticamente en cuanto esté disponible.</p>`;
+    });
     const lineas = [
       ...lectura.map(f => f.periodo
         ? `<p><strong>Incidencia técnica${esc(dia(f))}.</strong> Los datos de ${esc(nombre(f).replace(/^./, c => c.toLowerCase()))}${esc(cuando(f))} ya están publicados por el organismo, pero no se han podido incorporar al visor por un problema técnico. Mientras se soluciona, se muestran los datos anteriores.</p>`
         : `<p><strong>Incidencia técnica${esc(dia(f))}.</strong> No se ha podido completar la última actualización automática. Mientras se soluciona, se muestran los datos anteriores.</p>`),
       ...descarga.map(f => `<p><strong>Datos pendientes.</strong> ${esc(nombre(f))}${esc(cuando(f))}: todavía no está disponible en la web del organismo` +
         (f.clave && K.reglas[f.clave] ? `, aunque suele publicarse ${esc(K.reglas[f.clave].habitual)}` : "") +
-        `. Se incorporará automáticamente en cuanto esté disponible.</p>`)
+        `. Se incorporará automáticamente en cuanto esté disponible.</p>`),
+      ...pendientes
     ];
     nodo.hidden = !lineas.length;
     nodo.className = "aviso-actualizacion" + (lectura.length ? " incidencia" : " pendiente");
