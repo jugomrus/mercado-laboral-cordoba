@@ -50,24 +50,38 @@ jobs:
       # El servidor del INE no envía el certificado intermedio de su cadena. Los navegadores
       # lo completan solos; Node no. Se descarga desde la dirección que indica el propio
       # certificado (campo «CA Issuers») y se añade a los certificados de confianza de Node.
+      # El servidor del INE no envía el certificado intermedio de su cadena. Los navegadores
+      # lo completan solos; Node no.
+      # Recorre la cadena completa (hoja → intermedio → … → raíz) siguiendo el campo
+      # «CA Issuers» de cada certificado, y añade todos a la confianza de Node. Así sigue
+      # funcionando aunque el INE cambie a una CA cuya raíz no viene incluida en Node.
       - name: Completar la cadena de certificados del INE
         if: github.event_name != 'push'
         continue-on-error: true
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p "$RUNNER_TEMP/ca" && cd "$RUNNER_TEMP/ca"
           : > intermedios.pem
           for host in www.ine.es; do
-            echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null | openssl x509 > hoja.pem
-            url=$(openssl x509 -in hoja.pem -noout -ext authorityInfoAccess | grep -oE 'CA Issuers - URI:[^ ]+' | sed 's/^CA Issuers - URI://' | head -1)
-            echo "$host · certificado intermedio: $url"
-            curl -fsSL "$url" -o intermedio.bin
-            openssl x509 -inform DER -in intermedio.bin -out intermedio.pem 2>/dev/null \
-              || openssl x509 -in intermedio.bin -out intermedio.pem 2>/dev/null \
-              || openssl pkcs7 -inform DER -in intermedio.bin -print_certs -out intermedio.pem
-            openssl x509 -in intermedio.pem -noout -subject -enddate
-            cat intermedio.pem >> intermedios.pem
+            echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null | openssl x509 > actual.pem || { echo "::warning::No se pudo leer el certificado de $host"; continue; }
+            for nivel in 1 2 3 4 5; do
+              sujeto=$(openssl x509 -in actual.pem -noout -subject -nameopt RFC2253 | sed 's/^subject=//')
+              emisor=$(openssl x509 -in actual.pem -noout -issuer -nameopt RFC2253 | sed 's/^issuer=//')
+              [ "$sujeto" = "$emisor" ] && { echo "$host · raíz alcanzada: $sujeto"; break; }
+              url=$(openssl x509 -in actual.pem -noout -ext authorityInfoAccess 2>/dev/null | grep -oE 'CA Issuers - URI:[^ ]+' | sed 's/^CA Issuers - URI://' | head -1)
+              [ -z "$url" ] && { echo "$host · sin «CA Issuers» en: $sujeto"; break; }
+              echo "$host · nivel $nivel · emisor: $emisor · $url"
+              curl -fsSL --retry 2 "$url" -o emisor.bin || { echo "::warning::No se pudo descargar $url"; break; }
+              openssl x509 -inform DER -in emisor.bin -out emisor.pem 2>/dev/null \
+                || openssl x509 -in emisor.bin -out emisor.pem 2>/dev/null \
+                || openssl pkcs7 -inform DER -in emisor.bin -print_certs -out emisor.pem \
+                || { echo "::warning::Formato no reconocido en $url"; break; }
+              openssl x509 -in emisor.pem -noout -subject -enddate
+              cat emisor.pem >> intermedios.pem
+              cp emisor.pem actual.pem
+            done
           done
+          echo "Certificados añadidos: $(grep -c 'BEGIN CERTIFICATE' intermedios.pem)"
           echo "NODE_EXTRA_CA_CERTS=$RUNNER_TEMP/ca/intermedios.pem" >> "$GITHUB_ENV"
 
       - name: Descargar de las fuentes oficiales
