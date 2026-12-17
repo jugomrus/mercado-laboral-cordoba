@@ -95,7 +95,9 @@ window.Comparaciones = (() => {
     if (key === "anterior" || key === "interanual") {
       let clase = "";
       if (!item.aproximada && M.esNumero(item.cambio) && item.cambio !== 0) {
-        clase = item.cambio > 0 ? ' class="cambio-positivo"' : ' class="cambio-negativo"';
+        // El color indica si el cambio es favorable: en paro (y tasas) mejora al bajar; en el resto, al subir.
+        const mejora = M.esMinimo(metric) ? item.cambio < 0 : item.cambio > 0;
+        clase = mejora ? ' class="cambio-positivo"' : ' class="cambio-negativo"';
       }
       return datoVisible(item.dato, metric, municipal) + "<small" + clase + ">" +
         cambioVisible(item, metric, true, municipal) + "</small>";

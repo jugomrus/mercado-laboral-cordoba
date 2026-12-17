@@ -315,3 +315,15 @@ test("elige el récord municipal estimado por el punto medio y respeta el récor
   assert.match(C.valor(verificable, "general", 2), /^161.*Diferencia: 51/);
   assert.doesNotMatch(C.valor(verificable, "general", 2), /≈/);
 });
+
+test("el color de la variación indica mejora: en paro, bajar es verde; en afiliación, subir", () => {
+  const paro = C.estadisticas([["2025-11", 26239], ["2026-10", 23746], ["2026-11", 23247]], 0, "2026-11");
+  assert.match(C.valor(paro, "anterior", 0), /cambio-positivo/);
+  assert.match(C.valor(paro, "interanual", 0), /cambio-positivo/);
+  const subeParo = C.estadisticas([["2026-10", 100], ["2026-11", 120]], 0, "2026-11");
+  assert.match(C.valor(subeParo, "anterior", 0), /cambio-negativo/);
+  const afiliacion = C.estadisticas([["2026-10", 100], ["2026-11", 120]], 2, "2026-11");
+  assert.match(C.valor(afiliacion, "anterior", 2), /cambio-positivo/);
+  const bajaAfiliacion = C.estadisticas([["2026-10", 120], ["2026-11", 100]], 2, "2026-11");
+  assert.match(C.valor(bajaAfiliacion, "anterior", 2), /cambio-negativo/);
+});
